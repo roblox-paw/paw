@@ -37,6 +37,18 @@ pub enum Statement {
     Break,
 }
 
+impl Statement {
+    // these must be last statement of their block
+    pub fn ends_block(&self) -> bool {
+        matches!(
+            self,
+            Statement::Return(_)
+            | Statement::Break
+            | Statement::Continue
+        )
+    }
+}
+
 impl std::fmt::Display for VarKind {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {

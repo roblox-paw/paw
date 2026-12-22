@@ -207,6 +207,16 @@ pub enum ParseError {
         #[label("this expression does nothing")]
         span: SourceSpan,
     },
+
+    #[error("unreachable code")]
+    #[diagnostic(
+        code(paw::parser::unreachable_code),
+        help("'return', 'break' and 'continue' must be the last statement in a block")
+    )]
+    UnreachableCode {
+        #[label("this never runs")]
+        span: SourceSpan,
+    }
 }
 
 #[cfg(test)]

@@ -13,33 +13,32 @@ type ParseResult<T> = Result<T, ParseError>;
 pub struct Parser {
 	tokens: Vec<Token>,
 	current: usize,
+	errors: Vec<ParseError>,
 }
 
 impl Parser {
 	pub fn new(tokens: Vec<Token>) -> Self {
-		Self { tokens, current: 0 }
+		Self {
+			tokens,
+			current: 0,
+			errors: vec![],
+		}
 	}
 
 	pub fn parse(&mut self) -> Result<Vec<Statement>, CompileErrors<ParseError>> {
 		let mut statements = vec![];
-		let mut errors: Vec<ParseError> = vec![];
 
 		while !self.is_at_end() {
-			let statement = self.declaration();
-
-			match statement {
-				Ok(s) => statements.push(s),
-				Err(e) => {
-					errors.push(e);
-					self.synchronize();
-				}
-			}
+			self.declaration_info(&mut statements);
 		}
 
-		if errors.is_empty() {
+		if self.errors.is_empty() {
 			Ok(statements)
-		} else {
-			Err(CompileErrors::new(errors))
+		} 
+		else {
+			Err(CompileErrors::new(
+				std::mem::take(&mut self.errors)
+			))
 		}
 	}
 
@@ -79,6 +78,25 @@ impl Parser {
 		Ok(Statement::Variable { name, init, kind })
 	}
 
+	fn declaration_info(&mut self, stmts: &mut Vec<Statement>) {
+		let start = self.peek().span();
+
+		match self.declaration() {
+			Ok(stmt) => {
+				if stmts.last().is_some_and(Statement::ends_block) {
+					self.errors.push(ParseError::UnreachableCode {
+						span: start,
+					});
+				}
+				stmts.push(stmt);
+			},
+			Err(e) => {
+				self.errors.push(e);
+				self.synchronize();
+			}
+		}
+	}
+
 	fn statement(&mut self) -> ParseResult<Statement> {
 		if self.match_token(If) {
 			self.if_statement()
@@ -111,7 +129,7 @@ impl Parser {
 		let mut statements = vec![];
 
 		while !self.is_at_end() && self.peek().token_type != RightBrace {
-			statements.push(self.declaration()?);
+			self.declaration_info(&mut statements);
 		}
 
 		self.consume_with(RightBrace, "add a closing '}' to end the block")?;
@@ -495,12 +513,20 @@ impl Parser {
 	}
 
 	fn synchronize(&mut self) {
+		let mut depth = 0usize;
+		
 		while !self.is_at_end() { 
-			self.advance();
+			match self.advance().token_type {
+				LeftBrace => depth += 1,
+				RightBrace => depth = depth.saturating_sub(1),
+				_ => (),
+			}
 			
 			match self.peek().token_type {
+				RightBrace if depth == 0 => return,
+
 				Let | Const | If | While | Loop | For |
-				Return | Continue | Break => return,
+				Return | Continue | Break if depth == 0 => return,
 
 				_ => ()
 			}
@@ -591,6 +617,10 @@ mod tests {
 		let result = Parser::new(tokens).parse();
 		// println!("{:?}", result);
 		result
+	}
+
+	fn error_count(src: &str) -> usize {
+		parse_str(src).err().map_or(0, |e| e.errors.len())
 	}
 
 	#[test]
@@ -796,5 +826,16 @@ mod tests {
 	#[should_panic]
 	fn for_missing_body_panics() {
 		parse_str("for i in inventory").unwrap();
+	}
+
+	#[test]
+	fn errors_inside_blocks_recover() {
+		assert_eq!(error_count("if a {\nlet = 1\n x = 2\n}\nlet = 3"), 2);
+	}
+
+	#[test]
+	#[should_panic]
+	fn code_after_break_panics() {
+		parse_str("while true {\nbreak\nlet x = 1\n}").unwrap();
 	}
 }
