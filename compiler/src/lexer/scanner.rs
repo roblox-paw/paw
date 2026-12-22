@@ -344,17 +344,17 @@ impl<'src> Scanner<'src> {
 		self.current += 1;
 		true
 	}
+}
 
-	fn escape_sequences() -> HashMap<char, char> {
-		HashMap::from([
-			('n', '\n'),
-			('r', '\r'),
-			('t', '\t'),
-			('0', '\0'),
-			('\\', '\\'),
-			('"', '"'),
-		])
-	}
+fn escape_sequences() -> HashMap<char, char> {
+	HashMap::from([
+		('n', '\n'),
+		('r', '\r'),
+		('t', '\t'),
+		('0', '\0'),
+		('\\', '\\'),
+		('"', '"'),
+	])
 }
 
 #[cfg(test)]
