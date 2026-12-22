@@ -167,7 +167,11 @@ impl<'src> Scanner<'src> {
 		}
 
 		let lexeme = self.current_lexeme();
-		let token_type = TokenType::from_str(&lexeme).unwrap_or(Identifier);
+		let token_type = TokenType::from_str(&lexeme)
+			.ok()
+			.filter(|t| t.is_keyword())
+			.unwrap_or(Identifier);
+
 		self.add_token(token_type)
 	}
 

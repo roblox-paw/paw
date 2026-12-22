@@ -56,6 +56,23 @@ pub enum TokenType {
 	Eof,
 }
 
+impl TokenType {
+	pub fn is_keyword(self) -> bool {
+		use TokenType::*;
+		matches!(
+			self,
+			If | Else | For| In | While |
+			Loop | Class | Trait | Super |
+			Return | Break | Continue |
+			Let | Const | Fn| As | Do | Match |
+			Async | Await | Throw | Try | Catch |
+			Type | Enum | Pub | KwSelf |
+
+			True | False | Nil
+		)
+	}
+}
+
 impl std::fmt::Display for TokenType {
 	fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
 		write!(f, "{:?}", self)

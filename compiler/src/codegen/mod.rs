@@ -5,7 +5,7 @@ pub(crate) mod luau_ast;
 pub(crate) mod lower;
 pub(crate) mod printer;
 
-use crate::lexer::{LiteralValue, expr::{Expr, TableField, TableKey}, Token, TokenType};
+use crate::{codegen::printer::Printer, lexer::{LiteralValue, Token, TokenType, expr::{Expr, TableField, TableKey}}};
 use crate::codegen::{emitter::Emitter, statements::{Statement, VarKind}};
 
 use std::collections::HashMap;
@@ -38,6 +38,11 @@ impl<'e> Codegen<'e> {
     }
 
     fn emit_stmt(&mut self, stmt: &Statement) {
+        if let Some(luau) = lower::lower_stmt(stmt) {
+            Printer::new(&mut self.emitter).stmt(&luau);
+            return;
+        }
+
         match stmt {
             Statement::Expression(expr) => {
                 self.emitter.emit_indent();
