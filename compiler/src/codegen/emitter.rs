@@ -1,9 +1,15 @@
 #![allow(dead_code)]
 use std::io::{self, Write};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tok {
+    Word, Op
+}
+
 pub struct Emitter<'e> {
     out: &'e mut dyn Write,
     indent: usize,
+    start_line: bool,
     error: Option<io::Error>,
 }
 
@@ -12,6 +18,7 @@ impl<'e> Emitter<'e> {
         Self {
             out,
             indent: 0,
+            start_line: true,
             error: None
         }
     }
@@ -31,30 +38,59 @@ impl<'e> Emitter<'e> {
         }
     }
 
+    pub fn token(&mut self, kind: Tok, text: &str) {
+        if self.start_line {
+            self.emit_indent();
+        }
+        else if self.needs_space(kind) {
+            self.write_raw(b" ");
+        }
+        self.write_raw(text.as_bytes());
+    }
+
+    pub fn word(&mut self, text: &str) {
+        self.token(Tok::Word, text);
+    }
+
+    pub fn op(&mut self, text: &str) {
+        self.token(Tok::Op, text);
+    }
+
+    fn needs_space(&self, kind: Tok) -> bool {
+        match kind {
+            Tok::Word | Tok::Op => true,
+        }
+    }
+
     pub fn write(&mut self, s: &str) {
         self.write_raw(s.as_bytes());
+        self.start_line = false;
     }
 
     pub fn write_spaced(&mut self, s: &str) {
         self.write_raw(b" ");
         self.write_raw(s.as_bytes());
         self.write_raw(b" ");
+
+        self.start_line = false;
     }
 
     pub fn writeln(&mut self, s: &str) {
         self.emit_indent();
         self.write_raw(s.as_bytes());
-        self.write_raw(b"\n");
+        self.newline();
     }
 
     pub fn newline(&mut self) {
         self.write_raw(b"\n");
+        self.start_line = true;
     }
 
     pub fn emit_indent(&mut self) {
         for _ in 0..self.indent {
             self.write_raw(b"\t");
         }
+        self.start_line = false;
     }
 
     pub fn indent(&mut self) {
@@ -157,6 +193,18 @@ mod tests {
             e.write("2");
         });
         assert_eq!(out, "1 + 2");
+    }
+
+    #[test]
+    fn tokens_seperated() {
+        let out = collect(|e| {
+            e.word("local");
+            e.word("x");
+            e.op("=");
+            e.word("1");
+            e.newline();
+        });
+        assert_eq!(out, "local x = 1\n");
     }
 
     #[test]

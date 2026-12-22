@@ -1,6 +1,9 @@
 #![allow(dead_code)]
 pub(crate) mod emitter;
 pub(crate) mod statements;
+pub(crate) mod luau_ast;
+pub(crate) mod lower;
+pub(crate) mod printer;
 
 use crate::lexer::{LiteralValue, expr::{Expr, TableField, TableKey}, Token, TokenType};
 use crate::codegen::{emitter::Emitter, statements::{Statement, VarKind}};
