@@ -198,6 +198,16 @@ pub enum ParseError {
         span: SourceSpan,
     },
 
+    #[error("cannot return an assignment")]
+    #[diagnostic(
+        code(paw::parser::return_assignment),
+        help("assign on its own line, then return the variable")
+    )]
+    ReturnAssignment {
+        #[label("assignment is a statement, not a value")]
+        span: SourceSpan,
+    },
+
     #[error("expression has no effect")]
     #[diagnostic(
         code(paw::parser::expression_has_no_effect),

@@ -208,10 +208,23 @@ impl Parser {
 	}
 
 	fn return_statement(&mut self) -> ParseResult<Statement> {
-		let has_value = !self.is_at_end() && self.peek().token_type != RightBrace;
+		// the grammar ignores newlines, so a value counts only when it starts on the same line
+		// otherwise one-line return statement would swallow the next line
+		let return_line = self.previous().line;
+		let has_value = !self.is_at_end() 
+			&& self.peek().token_type != RightBrace
+			&& self.peek().line == return_line;
+
+		let value_span = self.peek().span();
 		let value = has_value
 			.then(|| self.expression())
 			.transpose()?;
+
+		if let Some(Assign { .. }) = value {
+			return Err(ParseError::ReturnAssignment {
+				span: value_span
+			});
+		}
 		
 		Ok(Statement::Return(value))
 	}

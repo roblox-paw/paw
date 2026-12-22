@@ -1,0 +1,9 @@
+// --- Test
+if x > 3 do return
+let y = 1
+
+// --- Expected
+if x > 3 then
+    return
+end
+local y = 1
