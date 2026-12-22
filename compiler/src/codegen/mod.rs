@@ -264,19 +264,24 @@ impl<'e> Codegen<'e> {
             }
 
             Expr::Binary { left, operator, right } => {
-                self.emit_expr(left);
+                self.emit_operand(left);
                 self.emitter.write_spaced(self.op(operator));
-                self.emit_expr(right);
+                self.emit_operand(right);
             }
 
             Expr::Unary { operator, right } => {
                 let op = self.op(operator);
                 self.emitter.write(op);
+
+                let double_minus = op == "-" && matches!(
+                    right.as_ref(),
+                    Expr::Unary { operator, .. } if operator.token_type == TokenType::Minus
+                );
                 
-                if op.ends_with(char::is_alphabetic) {
+                if op.ends_with(char::is_alphabetic) || double_minus {
                     self.emitter.write(" ");
                 }
-                self.emit_expr(right);
+                self.emit_operand(right);
             }
 
             Expr::Variable(name) => {
@@ -310,6 +315,17 @@ impl<'e> Codegen<'e> {
             LiteralValue::True => self.emitter.write("true"),
             LiteralValue::False => self.emitter.write("false"),
             LiteralValue::Nil => self.emitter.write("nil"),
+        }
+    }
+
+    fn emit_operand(&mut self, expr: &Expr) {
+        if let Expr::IfExpr { .. } = expr {
+            self.emitter.write("(");
+            self.emit_expr(expr);
+            self.emitter.write(")");
+        }
+        else {
+            self.emit_expr(expr);
         }
     }
 
@@ -496,6 +512,14 @@ mod tests {
             compile("if true { let x = 1\nx = 2 }"),
             "if true then\n\tlocal x = 1\n\tx = 2\nend\n"
         );
+    }
+
+    #[test]
+    fn if_expr_operand_is_parenthesised() {
+        assert_eq!(
+            compile("let y = 1 + if a { 1 } else { 2 } + 3"),
+            "local y = 1 + (if a then 1 else 2) + 3\n"
+        )
     }
 
     #[test]

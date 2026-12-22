@@ -339,7 +339,7 @@ impl Parser {
 	fn factor(&mut self) -> ParseResult<Expr> {
 		let mut expr = self.unary()?;
 
-		while self.match_tokens(&[Slash, Star]) {
+		while self.match_tokens(&[Slash, Star, Percent]) {
 			let operator = self.previous();
 			let rhs = self.unary()?;
 

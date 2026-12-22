@@ -1,0 +1,11 @@
+// --- Test
+let a = - -5
+let b = 7 % 3
+let c = 1 + if a > 0 { 1 } else { 2 } + 3
+let d = !if a > 0 { true } else { false }
+
+// --- Expected
+local a = - -5
+local b = 7 % 3
+local c = 1 + (if a > 0 then 1 else 2) + 3
+local d = not (if a > 0 then true else false)
