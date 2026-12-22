@@ -5,8 +5,8 @@ pub(crate) mod luau_ast;
 pub(crate) mod lower;
 pub(crate) mod printer;
 
-use crate::{codegen::printer::Printer, lexer::{LiteralValue, Token, TokenType, expr::{Expr, TableField, TableKey}}};
-use crate::codegen::{emitter::Emitter, statements::{Statement, VarKind}};
+use crate::lexer::{LiteralValue, Token, TokenType, expr::{Expr, TableField, TableKey}};
+use crate::codegen::{emitter::Emitter, printer::{Printer, quote_string}, statements::{Statement, VarKind}};
 
 use std::collections::HashMap;
 use std::io;
@@ -305,7 +305,7 @@ impl<'e> Codegen<'e> {
     fn emit_literal(&mut self, v: &LiteralValue) {
         match v {
             LiteralValue::NumberValue(n) => self.emitter.write(&n.to_string()),
-            LiteralValue::StringValue(s) => self.emitter.write(&format!("\"{}\"", s)),
+            LiteralValue::StringValue(s) => self.emitter.write(&quote_string(s)),
             LiteralValue::DecoratorValue(_) => todo!(),
             LiteralValue::True => self.emitter.write("true"),
             LiteralValue::False => self.emitter.write("false"),

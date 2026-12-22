@@ -2,12 +2,15 @@ use super::{LiteralValue::*, TokenType::*, *};
 use crate::core::{CompileErrors, LexError};
 
 use miette::SourceSpan;
+use std::collections::HashMap;
 use std::str::FromStr;
 
 pub struct Scanner<'src> {
 	src: &'src str,
 	chars: Vec<char>,
 	byte_offsets: Vec<usize>,
+	escapes: HashMap<char, char>,
+
 	tokens: Vec<Token>,
 	start: usize,
 	current: usize,
@@ -30,6 +33,8 @@ impl<'src> Scanner<'src> {
 			src,
 			chars,
 			byte_offsets,
+			escapes: escape_sequences(),
+
 			tokens: vec![],
 			start: 0,
 			current: 0,
@@ -132,7 +137,7 @@ impl<'src> Scanner<'src> {
 			'"' => self.string()?,
 			
 			c if c.is_ascii_digit() => self.number()?,
-			c if c.is_alphabetic() || c == '_' => self.identifier(),
+			c if c.is_alphabetic() || c == '_' => self.identifier()?,
 			'@' => self.decorator()?,
 
 			_ => {
@@ -173,18 +178,26 @@ impl<'src> Scanner<'src> {
 		self.add_token(t)
 	}
 
-	fn identifier(&mut self) {
+	fn identifier(&mut self) -> Result<(), LexError> {
 		while self.peek().is_alphanumeric() || self.peek() == '_' {
 			self.advance();
 		}
 
 		let lexeme = self.current_lexeme();
+		if !lexeme.is_ascii() {
+			return Err(LexError::NonAsciiIdentifier {
+				name: lexeme,
+				span: self.current_span(),
+			});
+		}
+
 		let token_type = TokenType::from_str(&lexeme)
 			.ok()
 			.filter(|t| t.is_keyword())
 			.unwrap_or(Identifier);
 
-		self.add_token(token_type)
+		self.add_token(token_type);
+		Ok(())
 	}
 
 	fn number(&mut self) -> Result<(), LexError> {
@@ -212,11 +225,36 @@ impl<'src> Scanner<'src> {
 	}
 
 	fn string(&mut self) -> Result<(), LexError> {
+		let mut value = String::new();
+		let mut bad_escape: Option<LexError> = None;
+
 		while self.peek() != '"' && !self.is_at_end() {
-			if self.peek() == '\n' {
+			let c = self.advance();
+			if c == '\n' {
 				self.line += 1;
 			}
-			self.advance();
+			
+			if c != '\\' {
+				value.push(c);
+				continue
+			}
+
+			if self.is_at_end() {
+				break
+			}
+
+			let esc_start = self.current - 1;
+			let esc = self.advance();
+
+			match self.escapes.get(&esc) {
+				Some(&ch) => value.push(ch),
+				None => {
+					bad_escape.get_or_insert(LexError::InvalidEscape {
+						ch: esc,
+						span: self.span_between(esc_start, self.current)
+					});
+				}
+			}
 		}
 
 		if self.is_at_end() {
@@ -226,22 +264,22 @@ impl<'src> Scanner<'src> {
 		}
 		self.advance();
 
-		let value: String = self.chars[self.start + 1..self.current - 1]
-			.iter()
-			.collect();
+		if let Some(e) = bad_escape {
+			return Err(e);
+		}
 
 		self.add_token_lit(Str, Some(StringValue(value)));
 		Ok(())
 	}
 
 	fn decorator(&mut self) -> Result<(), LexError> {
-		if !self.peek().is_alphabetic() && self.peek() != '_' {
+		if !self.peek().is_ascii_alphabetic() && self.peek() != '_' {
 			return Err(LexError::ExpectedIdentAfterAt {
 				span: self.current_span()
 			});
 		}
 		
-		while self.peek().is_alphanumeric() || self.peek() == '_' {
+		while self.peek().is_ascii_alphanumeric() || self.peek() == '_' {
 			self.advance();
 		}
 		let value: String = self.chars[self.start + 1..self.current]
@@ -257,9 +295,12 @@ impl<'src> Scanner<'src> {
 	}
 
 	fn current_span(&self) -> SourceSpan {
-		let start = self.byte_offset(self.start);
-		let len = self.byte_offset(self.current) - start;
-		(start, len).into()
+		self.span_between(self.start, self.current)
+	}
+
+	fn span_between(&self, start: usize, end: usize) -> SourceSpan {
+		let lo = self.byte_offset(start);
+		(lo, self.byte_offset(end) - lo).into()
 	}
 
 	fn is_at_end(&self) -> bool {
@@ -302,6 +343,17 @@ impl<'src> Scanner<'src> {
 		}
 		self.current += 1;
 		true
+	}
+
+	fn escape_sequences() -> HashMap<char, char> {
+		HashMap::from([
+			('n', '\n'),
+			('r', '\r'),
+			('t', '\t'),
+			('0', '\0'),
+			('\\', '\\'),
+			('"', '"'),
+		])
 	}
 }
 

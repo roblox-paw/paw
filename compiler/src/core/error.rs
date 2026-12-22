@@ -50,6 +50,28 @@ pub enum LexError {
         span: SourceSpan,
     },
 
+    #[error("identifier '{name}' is not ASCII")]
+    #[diagnostic(
+        code(paw::lexer::non_ascii_identifier),
+        help("Luau only allows ASCII letters, digits and '_' in names")
+    )]
+    NonAsciiIdentifier {
+        name: String,
+        #[label("not allowed in a name")]
+        span: SourceSpan,
+    },
+
+    #[error("invalid escape sequence '\\{ch}'")]
+    #[diagnostic(
+        code(paw::lexer::invalid_escape),
+        help("valid escapes are \\n, \\r, \\t, \\0, \\\\ and \\\"")
+    )]
+    InvalidEscape {
+        ch: char,
+        #[label("unknown escape")]
+        span: SourceSpan,
+    },
+
     #[error("could not parse number '{text}'")]
     #[diagnostic(code(paw::lexer::invalid_number))]
     InvalidNumber {
