@@ -252,7 +252,7 @@ impl Parser {
 
 		while self.match_token(And) {
 			let operator = self.previous();
-			let right = self.equality()?;
+			let right = self.range()?;
 
 			expr = Binary {
 				left: Box::from(expr),
