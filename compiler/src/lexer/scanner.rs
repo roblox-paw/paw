@@ -7,6 +7,7 @@ use std::str::FromStr;
 pub struct Scanner<'src> {
 	src: &'src str,
 	chars: Vec<char>,
+	byte_offsets: Vec<usize>,
 	tokens: Vec<Token>,
 	start: usize,
 	current: usize,
@@ -15,9 +16,20 @@ pub struct Scanner<'src> {
 
 impl<'src> Scanner<'src> {
 	pub fn new(src: &'src str) -> Self {
+		let chars: Vec<char> = src.chars().collect();
+		let mut byte_offsets = Vec::with_capacity(chars.len() + 1);
+		let mut off = 0;
+
+		for c in &chars {
+			byte_offsets.push(off);
+			off += c.len_utf8();
+		}
+		byte_offsets.push(off);
+
 		Self {
-			chars: src.chars().collect(),
 			src,
+			chars,
+			byte_offsets,
 			tokens: vec![],
 			start: 0,
 			current: 0,
@@ -241,10 +253,7 @@ impl<'src> Scanner<'src> {
 	}
 
 	fn byte_offset(&self, char_idx: usize) -> usize {
-		self.chars[..char_idx]
-			.iter()
-			.map(|c| c.len_utf8())
-			.sum()
+		self.byte_offsets[char_idx]
 	}
 
 	fn current_span(&self) -> SourceSpan {
