@@ -144,9 +144,19 @@ impl<'e> Codegen<'e> {
                         self.emitter.write(", ");
                         self.emit_expr(right);
 
-                        // '..=' inclusive, so no adjustment for it, only for '..'
+                        // '..=' inclusive, so now only '..' moves the end one step back
+                        // * the parser guarantees an exclusive range has a literal step
                         if operator.token_type == TokenType::DotDot {
-                            self.emitter.write(" - 1");
+                            let negative = step
+                                .as_ref()
+                                .and_then(Expr::as_number_literal)
+                                .is_some_and(|n| n < 0.0);
+
+                            self.emitter.write(if negative {
+                                " + 1 "
+                            } else {
+                                " - 1 "
+                            });
                         }
 
                         if let Some(s) = step {

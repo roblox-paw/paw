@@ -122,7 +122,7 @@ pub enum ParseError {
     #[error("invalid assignment target")]
     #[diagnostic(
         code(paw::parser::invalid_assign_target),
-        help("the left side of '=' must be an expression or variable")
+        help("the left side of '=' must be a field or a variable")
     )]
     InvalidAssignTarget {
         #[label("cannot assign to this")]
@@ -198,6 +198,43 @@ pub enum ParseError {
         span: SourceSpan,
     },
 
+    #[error("a range loop has exactly one variable")]
+    #[diagnostic(
+        code(paw::parser::for_range_too_many_vars),
+        help("write 'for i in a..b'; only collection loops take several variables")
+    )]
+    ForRangeTooManyVars {
+        #[label("extra variable")]
+        span: SourceSpan,
+    },
+
+    #[error("a step is only allowed on a range")]
+    #[diagnostic(
+        code(paw::parser::for_step_without_range),
+        help("remove ', step', or loop over a rande like 'a..b, step'")
+    )]
+    ForStepWithoutRange {
+        #[label("this step has no range to apply")]
+        span: SourceSpan,
+    },
+
+    #[error("an exclusive range needs a literal step")]
+    #[diagnostic(
+        code(paw::parser::for_exclusive_range_step),
+        help("the sign of the step decides which end to exclude; use '..=' with a computed step")
+    )]
+    ForExclusiveRangeStep {
+        #[label("step is not a number literal")]
+        span: SourceSpan,
+    },
+
+    #[error("loop step cannot be zero")]
+    #[diagnostic(code(paw::parser::for_zero_step))]
+    ForZeroStep {
+        #[label("this loop would never end")]
+        span: SourceSpan,
+    },
+
     #[error("cannot return an assignment")]
     #[diagnostic(
         code(paw::parser::return_assignment),
@@ -226,7 +263,19 @@ pub enum ParseError {
     UnreachableCode {
         #[label("this never runs")]
         span: SourceSpan,
-    }
+        #[label("the block ends here")]
+        ended_by: SourceSpan,
+    },
+
+    #[error("this block is never closed")]
+    #[diagnostic(
+        code(paw::parser::unclosed_block),
+        help("add a closing '}}' to end the block")
+    )]
+    UnclosedBlock {
+        #[label("opened here")]
+        span: SourceSpan,
+    },
 }
 
 #[cfg(test)]
@@ -280,7 +329,7 @@ mod tests {
             span: (12, 1).into(),
             advice: None,
         };
-        assert_eq!(err.to_string(), "expected RightParen, found Eof");
+        assert_eq!(err.to_string(), "expected ')', found end of file");
     }
 
     #[test]

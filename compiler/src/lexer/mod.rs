@@ -75,7 +75,93 @@ impl TokenType {
 
 impl std::fmt::Display for TokenType {
 	fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-		write!(f, "{:?}", self)
+		use TokenType::*;
+
+		let text = match self {
+			LeftParen => "'('",
+			RightParen => "')'",
+			LeftBrace => "'{'",
+			RightBrace => "'}'",
+			LeftBracket => "'['",
+			RightBracket => "']'",
+			Comma => "','",
+			Semicolon => "';'",
+			At => "'@'",
+
+			Equal => "'='",
+			EqualEqual => "'=='",
+			Bang => "'!'",
+			BangEqual => "'!='",
+			Greater => "'>'",
+			GreaterEqual => "'>='",
+			Less => "'<'",
+			LessEqual => "'<='",
+			Plus => "'+'",
+			PlusEqual => "'+='",
+			Minus => "'-'",
+			MinusEqual => "'-='",
+			Star => "'*'",
+			StarEqual => "'*='",
+			Slash => "'/'",
+			SlashEqual => "'/='",
+			Percent => "'%'",
+			PercentEqual => "'%='",
+
+			Pipe => "'|'",
+			Or => "'||'",
+			And => "'&&'",
+			Colon => "':'",
+			ColonColon => "'::'",
+			Arrow => "'->'",
+			FatArrow => "'=>'",
+			Dot => "'.'",
+			DotDot => "'..'",
+			DotDotEqual => "'..='",
+
+			Question => "'?'",
+			QuestionDot => "'?.'",
+			QuestionQuestion => "'??'",
+
+			Identifier => "a name",
+			Decorator => "a decorator",
+			Str => "a string",
+			Number => "a number",
+			True => "'true'",
+			False => "'false'",
+			Nil => "'nil'",
+
+			If => "'if'",
+			Else => "'else'",
+			For => "'for'",
+			In => "'in'",
+			While => "'while'",
+			Loop => "'loop'",
+			Class => "'class'",
+			Trait => "'trait'",
+			Super => "'super'",
+			Return => "'return'",
+			Break => "'break'",
+			Continue => "'continue'",
+			Let => "'let'",
+			Const => "'const'",
+			Fn => "'fn'",
+			As => "'as'",
+			Do => "'do'",
+			Match => "'match'",
+			Async => "'async'",
+			Await => "'await'",
+			Throw => "'throw'",
+			Try => "'try'",
+			Catch => "'catch'",
+			Type => "'type'",
+			Enum => "'enum'",
+			Pub => "'pub'",
+			KwSelf => "'self'",
+
+			Eof => "end of file",
+		};
+
+		write!(f, "{text}")
 	}
 }
 

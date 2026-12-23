@@ -1,3 +1,5 @@
+use std::fmt::Sign::Minus;
+
 use super::*;
 
 #[derive(Debug)]
@@ -42,6 +44,31 @@ pub enum Expr {
         then_expr: Box<Expr>,
         else_expr: Box<Expr>,
     },
+}
+
+impl Expr {
+    pub fn as_number_literal(&self) -> Option<f64> {
+        match self {
+            Expr::Literal(LiteralValue::NumberValue(n)) => Some(*n),
+            Expr::Unary { operator, right } if operator.token_type == TokenType::Minus => {
+                match right.as_ref() {
+                    Expr::Literal(LiteralValue::NumberValue(n)) => Some(-n),
+                    _ => None,
+                }
+            },
+            _ => None,
+        }
+    }
+
+    pub fn is_range(&self) -> bool {
+        matches!(
+            self,
+            Expr::Binary { operator, .. } if matches!(
+                operator.token_type,
+                TokenType::DotDot | TokenType::DotDotEqual
+            )
+        )
+    }
 }
 
 impl std::fmt::Display for Expr {

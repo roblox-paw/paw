@@ -80,12 +80,16 @@ impl Parser {
 
 	fn declaration_info(&mut self, stmts: &mut Vec<Statement>) {
 		let start = self.peek().span();
+		let ended_by = stmts.last()
+			.is_some_and(Statement::ends_block)
+			.then(|| self.previous().span());
 
 		match self.declaration() {
 			Ok(stmt) => {
-				if stmts.last().is_some_and(Statement::ends_block) {
+				if let Some(ended_by) = ended_by {
 					self.errors.push(ParseError::UnreachableCode {
 						span: start,
+						ended_by
 					});
 				}
 				stmts.push(stmt);
@@ -125,14 +129,20 @@ impl Parser {
 	}
 
 	fn block(&mut self) -> ParseResult<Statement> {
-		self.consume_with(LeftBrace, "add an opening '{' to start the block")?;
+		let open = self.consume_with(LeftBrace, "add an opening '{' to start the block")?;
 		let mut statements = vec![];
 
 		while !self.is_at_end() && self.peek().token_type != RightBrace {
 			self.declaration_info(&mut statements);
 		}
 
-		self.consume_with(RightBrace, "add a closing '}' to end the block")?;
+		if self.is_at_end() {
+			return Err(ParseError::UnclosedBlock {
+				span: open.span()
+			});
+		}
+
+		self.consume(RightBrace)?;
 		Ok(Statement::Block(statements))
 	}
 	
@@ -199,9 +209,12 @@ impl Parser {
 		self.consume_with(In, "expected 'in' here after identifier")?;
 		let iter = self.expression()?;
 
+		let step_span = self.peek_next().span();
 		let step = self.match_token(Comma)
 			.then(|| self.expression())
 			.transpose()?;
+
+		self.check_for_header(&ident, &iter, step.as_ref(), step_span)?;
 
 		let body = Box::from(self.block()?);
 		Ok(Statement::For { ident, iter, step, body })
@@ -525,6 +538,53 @@ impl Parser {
 		self.consume_with(Identifier, "for loop variables must be identifiers")
 	}
 
+	fn check_for_header(
+		&self, 
+		ident: &[Token], 
+		iter: &Expr,
+		step: Option<&Expr>,
+		step_span: miette::SourceSpan
+
+	) -> ParseResult<()> {
+		if !iter.is_range() {
+			return match step {
+				Some(_) => Err(ParseError::ForStepWithoutRange {
+					span: step_span
+				}),
+				None => Ok(()),
+			};
+		}
+
+		if ident.len() > 1 {
+			return Err(ParseError::ForRangeTooManyVars {
+				span: ident[1].span() 
+			});
+		}
+
+		let Some(step) = step else { return Ok(()) };
+		match step.as_number_literal() {
+			Some(0.0) => Err(ParseError::ForZeroStep {
+				span: step_span
+			}),
+			Some(_) => Ok(()),
+			None => {
+				let exclusive = matches!(
+					iter, 
+					Binary { operator, .. } if operator.token_type == DotDot
+				);
+
+				if exclusive {
+					Err(ParseError::ForExclusiveRangeStep {
+						span: step_span
+					})
+				}
+				else {
+					Ok(())
+				}
+			},
+		}
+	}
+
 	fn synchronize(&mut self) {
 		let mut depth = 0usize;
 		
@@ -839,6 +899,30 @@ mod tests {
 	#[should_panic]
 	fn for_missing_body_panics() {
 		parse_str("for i in inventory").unwrap();
+	}
+
+	#[test]
+	#[should_panic]
+	fn for_range_two_vars_panics() {
+		parse_str("for i, v in 0..10 { x = 1 }").unwrap();
+	}
+
+	#[test]
+	#[should_panic]
+	fn for_collection_step_panics() {
+		parse_str("for i in inventory, 2 { x = 1 }").unwrap();
+	}
+
+	#[test]
+	#[should_panic]
+	fn for_inclusive_computed_step_panics() {
+		parse_str("for i in 0..10, s { x = 1 }").unwrap();
+	}
+
+	#[test]
+	#[should_panic]
+	fn for_zero_step_panics() {
+		parse_str("for i in 0..10, 0 { x = 1 }").unwrap();
 	}
 
 	#[test]
