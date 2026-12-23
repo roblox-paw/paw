@@ -1,9 +1,9 @@
-// --- Test
-// inspired by odin (i just fully took the idea lol)
+# --- Test
+# inspired by odin (i just fully took the idea lol)
 const x = 1
 if x > 3 do return
 
-// --- Expected
+# --- Expected
 const x = 1
 if x > 3 then
     return

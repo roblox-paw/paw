@@ -1,9 +1,9 @@
-// --- Test
+# --- Test
 loop {
 	x = x + 1
 }
 
-// --- Expected
+# --- Expected
 task.spawn(function()
 	while true do
 		x = x + 1

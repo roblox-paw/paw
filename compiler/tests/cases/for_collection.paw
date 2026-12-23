@@ -1,4 +1,4 @@
-// --- Test
+# --- Test
 for _, item in inventory {
     x = item
 }
@@ -6,7 +6,7 @@ for i in 0..10 {
     x = i
 }
 
-// --- Expected
+# --- Expected
 for _, item in inventory do
     x = item
 end

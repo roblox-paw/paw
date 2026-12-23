@@ -1,10 +1,10 @@
-// --- Test
+# --- Test
 let stats = {
     ["Wins"] = 3,
     ["Defeats"] = 1
 }
 
-// --- Expected
+# --- Expected
 local stats = {
     ["Wins"] = 3,
     ["Defeats"] = 1,

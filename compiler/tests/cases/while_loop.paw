@@ -1,9 +1,9 @@
-// --- Test
+# --- Test
 while x < 10 {
 	x = x + 1
 }
 
-// --- Expected
+# --- Expected
 while x < 10 do
 	x = x + 1
 end

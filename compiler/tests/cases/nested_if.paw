@@ -1,11 +1,11 @@
-// --- Test
+# --- Test
 if a {
 	if b {
 		x = 1
 	}
 }
 
-// --- Expected
+# --- Expected
 if a then
 	if b then
 		x = 1

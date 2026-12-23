@@ -1,5 +1,5 @@
-// --- Test
+# --- Test
 let x = if true { "Win" } else { "Lose" }
 
-// --- Expected
+# --- Expected
 local x = if true then "Win" else "Lose"

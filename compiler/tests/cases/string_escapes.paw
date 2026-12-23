@@ -1,9 +1,9 @@
-// --- Test
+# --- Test
 let example = "example: \"Hello, World!\""
 let path = "C:\\roblox-paw\\paw"
 let lines = "a\nb\tc"
 
-// --- Expected
+# --- Expected
 local example = "example: \"Hello, World!\""
 local path = "C:\\roblox-paw\\paw"
 local lines = "a\nb\tc"

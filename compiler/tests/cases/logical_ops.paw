@@ -1,9 +1,9 @@
-// --- Test
+# --- Test
 let a = true && false
 let b = true || false
 let c = !true
 
-// --- Expected
+# --- Expected
 local a = true and false
 local b = true or false
 local c = not true

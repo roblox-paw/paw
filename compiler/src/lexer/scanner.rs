@@ -118,19 +118,8 @@ impl<'src> Scanner<'src> {
 				}
 			}
             
-			'/' => {
-				if self.char_match('/') {
-					while self.peek() != '\n' && !self.is_at_end() {
-						self.advance();
-					}
-				}
-				else if self.char_match('=') {
-					self.add_token(SlashEqual)
-				}
-				else {
-					self.add_token(Slash)
-				}
-			}
+			'/' => self.match_token('=', SlashEqual, Slash),
+			'#' => self.comment()?,
 			
 			' ' | '\r' | '\t' => {}
 			'\n' => self.line += 1,
@@ -288,6 +277,23 @@ impl<'src> Scanner<'src> {
 
 		self.add_token_lit(Decorator, Some(DecoratorValue(value)));
 		Ok(())
+	}
+
+	fn comment(&mut self) -> Result<(), LexError> {
+		if self.char_match('[') {
+			return self.block_comment()
+		}
+
+		// todo: it would be awesome to emit double hashes, sharps, whatever it called for doc comments
+		// going to do that prob in a future
+		while self.peek() != '\n' && !self.is_at_end() {
+			self.advance();
+		}
+		Ok(())
+	}
+	
+	fn block_comment(&mut self) -> Result<(), LexError> {
+		todo!()
 	}
 
 	fn byte_offset(&self, char_idx: usize) -> usize {

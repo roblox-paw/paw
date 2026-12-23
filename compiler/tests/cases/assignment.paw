@@ -1,8 +1,8 @@
-// --- Test
-// just added comments support in test cases
+# --- Test
+# just added comments support in test cases
 let x = 1
 x = x + 1
 
-// --- Expected
+# --- Expected
 local x = 1
 x = x + 1

@@ -1,8 +1,8 @@
-// --- Test
+# --- Test
 if x > 3 do return
 let y = 1
 
-// --- Expected
+# --- Expected
 if x > 3 then
     return
 end

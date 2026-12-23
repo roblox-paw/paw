@@ -1,7 +1,7 @@
-// --- Test
+# --- Test
 const MAX = 100
 const NAME = "paw"
 
-// --- Expected
+# --- Expected
 const MAX = 100
 const NAME = "paw"
