@@ -24,8 +24,8 @@ pub enum TokenType {
 	Plus, PlusEqual,
 	Minus, MinusEqual,
 	Star, StarEqual,
-	Slash, SlashEqual,
-    Percent, PercentEqual,
+	Slash, SlashEqual, SlashSlash,
+    Percent, PercentEqual, Caret,
     
     Pipe, Or, // |, ||
 	And, // and -> &&
@@ -104,8 +104,10 @@ impl std::fmt::Display for TokenType {
 			StarEqual => "'*='",
 			Slash => "'/'",
 			SlashEqual => "'/='",
+			SlashSlash => "'//'",
 			Percent => "'%'",
 			PercentEqual => "'%='",
+			Caret => "'^'",
 
 			Pipe => "'|'",
 			Or => "'||'",

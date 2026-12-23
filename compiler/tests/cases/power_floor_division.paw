@@ -1,0 +1,11 @@
+# --- Test
+let a = 7 // 2
+let b = -2 ^ 2
+let c = 2 ^ -2
+let d = 2 ^ 5 ^ 8
+
+# --- Expected
+local a = 7 // 2
+local b = -2 ^ 2
+local c = 2 ^ -2
+local d = 2 ^ 5 ^ 8

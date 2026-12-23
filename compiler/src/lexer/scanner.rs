@@ -84,6 +84,7 @@ impl<'src> Scanner<'src> {
 			'+' => self.match_token('=', PlusEqual, Plus),
 			'*' => self.match_token('=', StarEqual, Star),
 			'%' => self.match_token('=', PercentEqual, Percent),
+			'^' => self.add_token(Caret),
             
 			'!' => self.match_token('=', BangEqual, Bang),
 			'<' => self.match_token('=', LessEqual, Less),
@@ -118,7 +119,7 @@ impl<'src> Scanner<'src> {
 				}
 			}
             
-			'/' => self.match_token('=', SlashEqual, Slash),
+			'/' => self.match_token_t('/', SlashSlash, '=', SlashEqual, Slash),
 			'#' => self.comment()?,
 			
 			' ' | '\r' | '\t' => {}

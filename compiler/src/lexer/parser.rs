@@ -383,7 +383,7 @@ impl Parser {
 	fn factor(&mut self) -> ParseResult<Expr> {
 		let mut expr = self.unary()?;
 
-		while self.match_tokens(&[Slash, Star, Percent]) {
+		while self.match_tokens(&[Slash, SlashSlash, Star, Percent]) {
 			let operator = self.previous();
 			let rhs = self.unary()?;
 
@@ -408,8 +408,25 @@ impl Parser {
 			})
 		}
 		else {
-			self.primary()
+			self.power()
 		}
+	}
+
+	fn power(&mut self) -> ParseResult<Expr> {
+		let mut expr = self.primary()?;
+
+		if self.match_token(Caret) {
+			let operator = self.previous();
+			let rhs = self.unary()?;
+
+			expr = Binary {
+				left: Box::from(expr),
+				operator,
+				right: Box::from(rhs),
+			}
+		}
+
+		Ok(expr)
 	}
 
 	fn primary(&mut self) -> ParseResult<Expr> {
@@ -682,7 +699,8 @@ mod tests {
 		lexer::scanner::Scanner,
 		lexer::parser::Parser,
 		core::{CompileErrors, ParseError},
-		codegen::statements::Statement
+		codegen::statements::Statement,
+		lexer::expr::Expr,
 	};
 
 	fn parse_str(src: &str) -> Result<Vec<Statement>, CompileErrors<ParseError>> {
@@ -690,6 +708,13 @@ mod tests {
 		let result = Parser::new(tokens).parse();
 		// println!("{:?}", result);
 		result
+	}
+
+	fn init_of(src: &str) -> Expr {
+		match parse_str(src).expect("parse failed").remove(0) {
+			Statement::Variable { init: Some(expr), .. } => expr,
+			other => panic!("expected a let with a value, got {other:?}"),
+		}
 	}
 
 	fn error_count(src: &str) -> usize {
@@ -934,5 +959,29 @@ mod tests {
 	#[should_panic]
 	fn code_after_break_panics() {
 		parse_str("while true {\nbreak\nlet x = 1\n}").unwrap();
+	}
+
+	#[test]
+	fn power_bind() {
+		assert!(matches!(init_of("let x = -2 ^ 2"), Expr::Unary { .. }));
+	}
+
+	#[test]
+	fn power_is_right_associative() {
+		let Expr::Binary { right, .. } = init_of("let x = 2 ^ 3 ^ 2") else {
+			panic!("expected a binary expression");
+		};
+		assert!(matches!(*right, Expr::Binary { .. }));
+	}
+
+	#[test]
+	fn power_allows_negative_exponent() {
+		assert!(parse_str("let x = 2 ^ -1").is_ok());
+	}
+
+	#[test]
+	#[should_panic]
+	fn power_without_exponent_panics() {
+		parse_str("let x = 2 ^").expect("parse failed");
 	}
 }
