@@ -86,6 +86,16 @@ pub enum LexError {
         #[label("expected a decorator name here")]
         span: SourceSpan,
     },
+
+    #[error("unterminated block comment")]
+    #[diagnostic(
+        code(paw::lexer::unterminated_block_comment),
+        help("close the comment with ']#'")
+    )]
+    UnterminatedBlockComment {
+        #[label("comment starts here")]
+        span: SourceSpan,
+    },
 }
 
 #[derive(Debug, Error, Diagnostic)]

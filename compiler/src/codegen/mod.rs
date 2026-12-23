@@ -153,9 +153,9 @@ impl<'e> Codegen<'e> {
                                 .is_some_and(|n| n < 0.0);
 
                             self.emitter.write(if negative {
-                                " + 1 "
+                                " + 1"
                             } else {
-                                " - 1 "
+                                " - 1"
                             });
                         }
 

@@ -293,7 +293,22 @@ impl<'src> Scanner<'src> {
 	}
 	
 	fn block_comment(&mut self) -> Result<(), LexError> {
-		todo!()
+		while !self.is_at_end() {
+			let c = self.advance();
+			if c == '\n' {
+				self.line += 1;
+			}
+			else if c == ']' && self.char_match('#') {
+				return Ok(());
+			}
+		}
+
+		Err(LexError::UnterminatedBlockComment {
+			span: self.span_between(
+				self.start, 
+				self.start + 2
+			)
+		})
 	}
 
 	fn byte_offset(&self, char_idx: usize) -> usize {

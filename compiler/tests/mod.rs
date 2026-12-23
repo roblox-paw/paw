@@ -95,14 +95,10 @@ mod tests {
         let mut in_expected = false;
 
         for line in contents.lines() {
-            if line.starts_with("// ---") {
-                if line.starts_with("// --- Expected") {
+            if line.starts_with("# ---") {
+                if line.starts_with("# --- Expected") {
                     in_expected = true;
                 }
-                continue;
-            }
-
-            if line.starts_with("//") {
                 continue;
             }
 
@@ -115,7 +111,7 @@ mod tests {
 
         if !in_expected {
             return Err(format!(
-                "{}: missing '// --- Expected' section",
+                "{}: missing '# --- Expected' section",
                 path.display()
             ));
         }

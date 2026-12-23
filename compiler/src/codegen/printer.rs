@@ -45,7 +45,7 @@ impl<'p, 'e> Printer<'p, 'e> {
     fn expr(&mut self, expr: &LuauExpr) {
         match expr {
             LuauExpr::Number(n) => self.emitter.word(&n.to_string()),
-            LuauExpr::Str(s) => self.emitter.word(&format!("\"{s}\"")),
+            LuauExpr::Str(s) => self.emitter.word(&quote_string(s)),
             LuauExpr::True => self.emitter.word("true"),
             LuauExpr::False => self.emitter.word("false"),
             LuauExpr::Nil => self.emitter.word("nil"),
