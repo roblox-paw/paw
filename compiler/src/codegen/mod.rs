@@ -241,9 +241,9 @@ impl<'e> Codegen<'e> {
                 self.emitter.write(&name.lexeme);
             }
 
-            Expr::Assign { target, value } => {
+            Expr::Assign { target, operator, value } => {
                 self.emit_expr(target);
-                self.emitter.write_spaced("=");
+                self.emitter.write_spaced(&operator.lexeme);
                 self.emit_expr(value);
             }
 

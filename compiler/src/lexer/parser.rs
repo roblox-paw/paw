@@ -267,11 +267,11 @@ impl Parser {
 	fn assignment(&mut self) -> ParseResult<Expr> {
 		let expr = self.or()?;
 
-		if self.peek().token_type == Equal {
-			let eq_tok = self.advance();
+		if self.peek().token_type.is_assignment() {
+			let operator = self.advance();
 			let value = self.or()?;
 
-			if self.peek().token_type == Equal {
+			if self.peek().token_type.is_assignment() {
 				return Err(ParseError::ChainedAssignment {
 					span: self.peek().span()
 				});
@@ -280,9 +280,10 @@ impl Parser {
 			match expr {
 				Variable(_) | Field { .. } => Ok(Assign {
 					target: Box::from(expr),
-					value: Box::from(value) 
+					operator,
+					value: Box::from(value),
 				}),
-				_ => Err(ParseError::InvalidAssignTarget { span: eq_tok.span() }),
+				_ => Err(ParseError::InvalidAssignTarget { span: operator.span() }),
 			}
 		}
 		else {

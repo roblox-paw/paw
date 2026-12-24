@@ -21,6 +21,7 @@ pub enum Expr {
 
     Assign {
         target: Box<Expr>,
+        operator: Token,
         value: Box<Expr>,
     },
     Field {
@@ -83,9 +84,13 @@ impl std::fmt::Display for Expr {
             Expr::Grouping(e) => write!(f, "(group {e})"),
             Expr::Variable(n) => write!(f, "(var {})", n.lexeme),
             
-            Expr::Assign { target, value } => match target.as_ref() {
-                Expr::Variable(name) => write!(f, "(= {} {value})", name.lexeme),
-                other => write!(f, "(= {other} {value})"),
+            Expr::Assign { target, operator, value } => match target.as_ref() {
+                Expr::Variable(name) => write!(
+                    f, "({} {} {value})", 
+                    operator.lexeme,
+                    name.lexeme,
+                ),
+                other => write!(f, "({} {other} {value})", operator.lexeme),
             },
             Expr::Field { name, object} => write!(f, "(. {object} {})", name.lexeme),
 

@@ -72,6 +72,15 @@ impl TokenType {
 			True | False | Nil
 		)
 	}
+
+	pub fn is_assignment(self) -> bool {
+		use TokenType::*;
+		matches!(
+			self,
+			Equal | PlusEqual | MinusEqual |
+			StarEqual | SlashEqual | PercentEqual
+		)
+	}
 }
 
 impl std::fmt::Display for TokenType {
