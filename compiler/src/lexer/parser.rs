@@ -43,7 +43,18 @@ impl Parser {
 	}
 
 	pub fn expression(&mut self) -> ParseResult<Expr> {
-		self.assignment()
+		let expr = self.assignment()?;
+
+		if matches!(
+			self.peek().token_type, 
+			DotDot | DotDotEqual
+		) {
+			return Err(ParseError::RangeOutsideFor {
+				span: self.peek().span()
+			});
+		}
+
+		Ok(expr)
 	}
 
 	fn declaration(&mut self) -> ParseResult<Statement> {
@@ -207,7 +218,7 @@ impl Parser {
 		}
 
 		self.consume_with(In, "expected 'in' here after identifier")?;
-		let iter = self.expression()?;
+		let iter = self.range()?;
 
 		let step_span = self.peek_next().span();
 		let step = self.match_token(Comma)
@@ -274,6 +285,24 @@ impl Parser {
 		}
 	}
 
+	fn range(&mut self) -> ParseResult<Expr> {
+		let expr = self.assignment()?;
+
+		if self.match_tokens(&[DotDot, DotDotEqual]) {
+			let operator = self.previous();
+			let end = self.expression()?;
+
+			Ok(Binary {
+				left: Box::from(expr),
+				operator,
+				right: Box::from(end),
+			})
+		}
+		else {
+			Ok(expr)
+		}
+	}
+
 	fn or(&mut self) -> ParseResult<Expr> {
 		let mut expr = self.and()?;
 
@@ -292,11 +321,11 @@ impl Parser {
 	}
 
 	fn and(&mut self) -> ParseResult<Expr> {
-		let mut expr = self.range()?;
+		let mut expr = self.equality()?;
 
 		while self.match_token(And) {
 			let operator = self.previous();
-			let right = self.range()?;
+			let right = self.equality()?;
 
 			expr = Binary {
 				left: Box::from(expr),
@@ -306,24 +335,6 @@ impl Parser {
 		}
 
 		Ok(expr)
-	}
-
-	fn range(&mut self) -> ParseResult<Expr> {
-		let expr = self.equality()?;
-
-		if self.match_tokens(&[DotDot, DotDotEqual]) {
-			let operator = self.previous();
-			let end = self.equality()?;
-
-			Ok(Binary {
-				left: Box::from(expr),
-				operator,
-				right: Box::from(end),
-			})
-		}
-		else {
-			Ok(expr)
-		}
 	}
 
 	fn equality(&mut self) -> ParseResult<Expr> {
@@ -983,5 +994,15 @@ mod tests {
 	#[should_panic]
 	fn power_without_exponent_panics() {
 		parse_str("let x = 2 ^").expect("parse failed");
+	}
+
+	#[test]
+	fn range_outside_for_is_an_error() {
+		for src in [
+			"let x = 0..10",
+			"for i in (0..10) { let x = 1 }",
+		] {
+			assert_eq!(error_count(src), 1, "{src}");
+		}
 	}
 }

@@ -260,6 +260,16 @@ pub enum ParseError {
         span: SourceSpan,
     },
 
+    #[error("a range is only allowed in a for loop header")]
+    #[diagnostic(
+        code(paw::parser::range_outside_for),
+        help("ranges currently supported only in for loop headers")
+    )]
+    RangeOutsideFor {
+        #[label("not inside a for header")]
+        span: SourceSpan,
+    },
+
     #[error("cannot return an assignment")]
     #[diagnostic(
         code(paw::parser::return_assignment),
