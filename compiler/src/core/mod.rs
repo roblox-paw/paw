@@ -1,2 +1,7 @@
 pub(crate) mod error;
-pub(crate) use error::{CompileErrors, LexError, ParseError};
+pub(crate) use error::{
+    CompileErrors, 
+    LexWarning, 
+    LexError, 
+    ParseError,
+};

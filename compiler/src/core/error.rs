@@ -20,6 +20,21 @@ impl<E: Diagnostic + Send + Sync + 'static> CompileErrors<E> {
 }
 
 #[derive(Debug, Error, Diagnostic)]
+#[diagnostic(severity(Warning))]
+pub enum LexWarning {
+    #[error("number '{text}' has no digit before the '.'")]
+    #[diagnostic(
+        code(paw::lexer::missing_leading_zero),
+        help("write it as '0{text}'")
+    )]
+    MissingLeadingZero {
+        text: String,
+        #[label("add a '0' before the dot")]
+        span: SourceSpan,
+    }
+}
+
+#[derive(Debug, Error, Diagnostic)]
 #[diagnostic(severity(Error))]
 pub enum LexError {
     #[error("unexpected character '{ch}'")]

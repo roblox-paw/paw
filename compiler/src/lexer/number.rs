@@ -18,9 +18,10 @@ pub(super) fn parse_number(text: &str) -> Option<f64> {
 
 	let is_digit = |c: char| c.is_digit(radix);
 	if !digits
-			.split('_')
-			.all(|part| part.starts_with(is_digit)
-	    && part.ends_with(is_digit))
+		.strip_prefix('.')
+		.unwrap_or(digits)
+		.split('_')
+		.all(|part| part.starts_with(is_digit) && part.ends_with(is_digit))
 	{
 		return None;
 	}

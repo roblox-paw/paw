@@ -4,7 +4,7 @@ use super::{
 	TokenType::*, 
 	*
 };
-use crate::core::{CompileErrors, LexError};
+use crate::core::{CompileErrors, LexWarning, LexError};
 
 use miette::SourceSpan;
 use std::collections::HashMap;
@@ -19,6 +19,8 @@ pub struct Scanner<'src> {
 	escapes: HashMap<char, char>,
 
 	tokens: Vec<Token>,
+	warnings: Vec<LexWarning>,
+
 	start: usize,
 	current: usize,
 	line: usize,
@@ -43,13 +45,19 @@ impl<'src> Scanner<'src> {
 			escapes: escape_sequences(),
 
 			tokens: vec![],
+			warnings: vec![],
+
 			start: 0,
 			current: 0,
 			line: 1,
 		}
 	}
 
-	pub fn scan_tokens(mut self) -> Result<Vec<Token>, CompileErrors<LexError>> {
+	pub fn scan_tokens(self) -> Result<Vec<Token>, CompileErrors<LexError>> {
+		self.scan_tokens_w().map(|(tokens, _)| tokens)
+	}
+
+	pub fn scan_tokens_w(mut self) -> Result<(Vec<Token>, Vec<LexWarning>), CompileErrors<LexError>> {
 		let mut errors: Vec<LexError> = vec![];
 
 		while !self.is_at_end() {
@@ -72,7 +80,7 @@ impl<'src> Scanner<'src> {
 			return Err(CompileErrors::new(errors));
 		}
 
-		Ok(self.tokens)
+		Ok((self.tokens, self.warnings))
 	}
 
 	fn scan_token(&mut self) -> LexResult<()> {
@@ -98,14 +106,21 @@ impl<'src> Scanner<'src> {
 			'>' => self.match_token('=', GreaterEqual, Greater),
             
 			'.' => {
-				if !self.char_match('.') {
-					self.add_token(Dot) // .
+				if self.char_match('.') {
+					self.match_token('=', DotDotEqual, DotDot)
 				}
-				else if self.char_match('=') { 
-					self.add_token(DotDotEqual) // ..=
+				else if self.is_digit() { 
+					self.number()?;
+
+					// I personally hate leading dot numbers so we're going to warn it
+					// todo: add lint enable/disable for this in toml file
+					self.warnings.push(LexWarning::MissingLeadingZero {
+						text: self.current_lexeme(),
+						span: self.current_span(),
+					});
 				}
 				else {
-					self.add_token(DotDot) // ..
+					self.add_token(Dot)
 				}
 			}
 			':' => self.match_token(':', ColonColon, Colon),
@@ -411,7 +426,9 @@ mod tests {
 	use super::*;
 
 	fn scan(src: &str) -> Vec<Token> {
-		Scanner::new(src).scan_tokens().expect("scan failed")
+		Scanner::new(src)
+			.scan_tokens()
+			.expect("scan failed")
 	}
 
 	fn number_value(src: &str) -> f64 {
@@ -419,6 +436,13 @@ mod tests {
 			Some(NumberValue(n)) => *n,
 			other => panic!("expected a number literal, got {other:?}"),
 		}
+	}
+
+	fn types(src: &str) -> Vec<TokenType> {
+		scan(src)
+			.iter()
+			.map(|t| t.token_type)
+			.collect()
 	}
 
 	#[test]
@@ -429,6 +453,16 @@ mod tests {
 		assert_eq!(number_value("1.5e-3"), 1.5e-3);
 		assert_eq!(number_value("0xFF"), 255.0);
 		assert_eq!(number_value("0xFF_FF"), 65535.0);
+	}
+
+	#[test]
+	fn leading_dot_number_warning() {
+		let (tokens, warnings) = Scanner::new(".5")
+			.scan_tokens_w()
+			.expect("scan failed");
+
+		assert!(matches!(tokens[0].literal, Some(NumberValue(n)) if n == 0.5));
+		assert_eq!(warnings.len(), 1);
 	}
 
 	#[test]
@@ -492,5 +526,17 @@ mod tests {
 	#[should_panic]
 	fn decorator_space_after_at_panics() {
 		scan("@ name");
+	}
+
+	#[test]
+	fn dots_ok() {
+		let types = |src| scan(src)
+			.iter()
+			.map(|t| t.token_type)
+			.collect::<Vec<_>>();
+		
+		assert_eq!(types("a.b"), vec![Identifier, Dot, Identifier, Eof]);
+		assert_eq!(types("1..10"), vec![Number, DotDot, Number, Eof]);
+		assert_eq!(types("1..=10"), vec![Number, DotDotEqual, Number, Eof]);
 	}
 }
