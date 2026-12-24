@@ -3,8 +3,8 @@ use super::*;
 #[derive(Debug)]
 pub enum TableKey {
     Ident(Token),    // name = value
-    Computed(Expr),  // [expr] = value
-    None,            // value or [index] = value
+    Computed(Expr),  // [expr]: value
+    None,            // value or [index]: value
 }
 
 #[derive(Debug)]

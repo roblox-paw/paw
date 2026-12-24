@@ -525,26 +525,40 @@ impl Parser {
 		// to verify that all keys share the same type.
 		// wrote this for myself, so I won't forget
 
-		// name = value
-		if self.peek().token_type == Identifier 
-			&& self.peek_next().token_type == Equal
-		{
-			let name = self.advance();
-			self.advance(); // consume '='
+		// name: value
+		if self.peek().token_type == Identifier {
+			match self.peek_next().token_type {
+				Colon => {
+					let name = self.advance();
+					self.advance(); // consume '='
 
-			return Ok(TableField {
-				key: TableKey::Ident(name),
-				value: self.expression()?,
-			});
+					return Ok(TableField {
+						key: TableKey::Ident(name),
+						value: self.expression()?,
+					});
+				},
+				Equal => {
+					return Err(ParseError::TableFieldEquals {
+						span: self.peek_next().span() 
+					});
+				},
+				_ => {},
+			}
 		}
 
-		// [expr] = value
+		// [expr]: value
 		if self.peek().token_type == LeftBracket {
 			self.advance();
-			let key_expr = self.expression()?;
 
+			let key_expr = self.expression()?;
 			self.consume_with(RightBracket, "close the computed key with ']'")?;
-			self.consume_with(Equal, "a computed key needs '= value'")?;
+			
+			if self.peek().token_type == Equal {
+				return Err(ParseError::TableFieldEquals {
+					span: self.peek().span()
+				});
+			}
+			self.consume_with(Colon, "a computed key needs ': value'")?;
 
 			return Ok(TableField {
 				key: TableKey::Computed(key_expr),
@@ -552,7 +566,7 @@ impl Parser {
 			});
 		}
 
-		// value or [index] = value
+		// value or [index]: value
 		let value = self.expression()?;
 		Ok(TableField { key: TableKey::None, value })
 	}

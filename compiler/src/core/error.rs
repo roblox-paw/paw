@@ -126,6 +126,16 @@ pub enum ParseError {
         span: SourceSpan,
     },
 
+    #[error("table fields use colon not equals")]
+    #[diagnostic(
+        code(paw::parser::table_field_equals),
+        help("assign key using colon")
+    )]
+    TableFieldEquals {
+        #[label("use ':' here")]
+        span: SourceSpan,
+    },
+
     #[error("constant variable requires an initializer")]
     #[diagnostic(code(paw::parser::const_requires_initializer))]
     ConstRequiresInitializer {

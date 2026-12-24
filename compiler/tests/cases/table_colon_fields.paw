@@ -1,0 +1,15 @@
+# --- Test
+let stats = {
+    coins: 50,
+    health: 100,
+    mastery: "Legendary",
+}
+let point = { x: 1, y: 2 }
+
+# --- Expected
+local stats = {
+    coins = 50,
+    health = 100,
+    mastery = "Legendary",
+}
+local point = {x = 1, y = 2}

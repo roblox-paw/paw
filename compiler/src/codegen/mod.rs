@@ -606,7 +606,7 @@ mod tests {
     #[test]
     fn table_keyed() {
         assert_eq!(
-            compile("let t = { x = 1, y = 2 }"),
+            compile("let t = { x: 1, y: 2 }"),
             "local t = {x = 1, y = 2}\n"
         );
     }
@@ -622,7 +622,7 @@ mod tests {
     #[test]
     fn table_nested() {
         assert_eq!(
-            compile("let t = { pos = { x = 1, y = 2 } }"),
+            compile("let t = { pos: { x: 1, y: 2 } }"),
             "local t = {pos = {x = 1, y = 2}}\n"
         );
     }
@@ -630,7 +630,7 @@ mod tests {
     #[test]
     fn table_in_return() {
         assert_eq!(
-            compile("return { ok = true }"),
+            compile("return { ok: true }"),
             "return {ok = true}\n"
         );
     }
@@ -638,7 +638,7 @@ mod tests {
     #[test]
     fn table_computed_string_key() {
         assert_eq!(
-            compile("let t = { [\"name\"] = 3 }"),
+            compile("let t = { [\"name\"]: 3 }"),
             "local t = {[\"name\"] = 3}\n"
         );
     }
@@ -646,7 +646,7 @@ mod tests {
     #[test]
     fn table_computed_expr_key() {
         assert_eq!(
-            compile("let t = { [2 == 2] = 1 }"),
+            compile("let t = { [2 == 2]: 1 }"),
             "local t = {[2 == 2] = 1}\n"
         );
     }
@@ -654,13 +654,13 @@ mod tests {
     #[test]
     #[should_panic]
     fn table_computed_unclosed_bracket_panics() {
-        compile("let t = { [\"x\" = 1 }");
+        compile("let t = { [\"x\": 1 }");
     }
 
     #[test]
     fn table_trailing_comma() {
         assert_eq!(
-            compile("let t = { x = 1, y = 2, }"),
+            compile("let t = { x: 1, y: 2, }"),
             "local t = {x = 1, y = 2}\n"
         );
     }
@@ -668,13 +668,13 @@ mod tests {
     #[test]
     #[should_panic]
     fn table_missing_comma_panics() {
-        compile("let t = { x = 1 y = 2 }");
+        compile("let t = { x: 1 y: 2 }");
     }
 
     #[test]
     #[should_panic]
     fn table_unclosed_panics() {
-        compile("let t = { x = 1");
+        compile("let t = { x: 1");
     }
 
     #[test]
