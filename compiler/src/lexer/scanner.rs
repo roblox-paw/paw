@@ -218,18 +218,18 @@ impl<'src> Scanner<'src> {
 		let mut value = String::new();
 		let mut bad_escape: Option<LexError> = None;
 
-		while self.peek() != '"' && !self.is_at_end() {
+		while self.peek() != '"' && self.peek() != '\n' && !self.is_at_end() {
 			let c = self.advance();
-			if c == '\n' {
-				self.line += 1;
-			}
+			// if c == '\n' {
+			// 	self.line += 1;
+			// }
 			
 			if c != '\\' {
 				value.push(c);
 				continue
 			}
 
-			if self.is_at_end() {
+			if self.is_at_end() || self.peek() == '\n' {
 				break
 			}
 
@@ -247,7 +247,7 @@ impl<'src> Scanner<'src> {
 			}
 		}
 
-		if self.is_at_end() {
+		if self.peek() != '"' {
 			return Err(LexError::UnterminatedString {
 				span: self.current_span()
 			});
@@ -385,6 +385,12 @@ mod tests {
 
 	fn scan(src: &str) -> Vec<Token> {
 		Scanner::new(src).scan_tokens().expect("scan failed")
+	}
+
+	#[test]
+	#[should_panic]
+	fn string_raw_newline_panics() {
+		scan("\"a\nb\"");
 	}
 
 	#[test]
