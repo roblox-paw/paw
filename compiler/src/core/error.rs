@@ -321,6 +321,17 @@ pub enum ParseError {
         #[label("opened here")]
         span: SourceSpan,
     },
+
+    #[error("a call can't have more than {max} arguments")]
+    #[diagnostic(
+        code(paw::parser::too_many_arguments),
+        help("pass a table instead of separate values")
+    )]
+    TooManyArguments {
+        max: usize,
+        #[label("one argument too many")]
+        span: SourceSpan,
+    },
 }
 
 #[cfg(test)]

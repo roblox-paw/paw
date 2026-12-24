@@ -17,11 +17,16 @@ pub struct TableField {
 pub enum Expr {
     Literal(LiteralValue),
     Grouping(Box<Expr>),
+    Variable(Token),
+
+    Assign {
+        name: Token,
+        value: Box<Expr>,
+    },
     Table {
         fields: Vec<TableField>,
         multiline: bool,
     },
-
     Binary {
         left: Box<Expr>,
         operator: Token,
@@ -31,11 +36,9 @@ pub enum Expr {
         operator: Token,
         right: Box<Expr>,
     },
-
-    Variable(Token),
-    Assign {
-        name: Token,
-        value: Box<Expr>,
+    Call {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
     },
     IfExpr {
         predicate: Box<Expr>,
@@ -74,7 +77,11 @@ impl std::fmt::Display for Expr {
         match self {
             Expr::Literal(v) => write!(f, "{v}"),
             Expr::Grouping(e) => write!(f, "(group {e})"),
+            Expr::Variable(n) => write!(f, "(var {})", n.lexeme),
             
+            Expr::Assign { name, value } => {
+                write!(f, "(= {} {value})", name.lexeme)
+            }
             Expr::Table { fields, .. } => {
                 write!(f, "(table")?;
                 for field in fields {
@@ -86,17 +93,18 @@ impl std::fmt::Display for Expr {
                 }
                 write!(f, ")")
             }
-
             Expr::Binary { left, operator, right } => {
                 write!(f, "({} {left} {right})", operator.lexeme)
             }
             Expr::Unary { operator, right } => {
                 write!(f, "({} {right})", operator.lexeme)
             }
-            
-            Expr::Variable(n) => write!(f, "(var {})", n.lexeme),
-            Expr::Assign { name, value } => {
-                write!(f, "(= {} {value})", name.lexeme)
+            Expr::Call { callee, args } => {
+                write!(f, "(call {callee}")?;
+                for arg in args {
+                    write!(f, " {arg}")?;
+                }
+                write!(f, ")")
             }
             Expr::IfExpr { predicate, then_expr, else_expr } => {
                 write!(f, "(if-expr {predicate} {then_expr} {else_expr})")

@@ -36,11 +36,12 @@ pub fn lower_expr(expr: &Expr) -> Option<LuauExpr> {
         Expr::Literal(value) => lower_literal(value),
 
         Expr::Grouping(_)
+        | Expr::Variable(_)
+        | Expr::Assign { .. }
         | Expr::Table { .. }
         | Expr::Binary { .. }
         | Expr::Unary { .. }
-        | Expr::Variable(_)
-        | Expr::Assign { .. }
+        | Expr::Call { .. }
         | Expr::IfExpr { .. } => None,
     }
 }

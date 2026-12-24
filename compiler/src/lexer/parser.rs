@@ -9,6 +9,7 @@ use super::{
 };
 
 type ParseResult<T> = Result<T, ParseError>;
+const MAX_ARGUMENTS: usize = 255;
 
 pub struct Parser {
 	tokens: Vec<Token>,
@@ -256,7 +257,7 @@ impl Parser {
 	fn expression_statement(&mut self) -> ParseResult<Statement> {
 		let expr = self.expression()?;
 		match &expr {
-			Assign { .. } => Ok(Statement::Expression(expr)),
+			Assign { .. } | Call { .. } => Ok(Statement::Expression(expr)),
 			_ => Err(ParseError::ExpressionHasNoEffect {
 				span: self.previous().span()
 			}),
@@ -424,7 +425,7 @@ impl Parser {
 	}
 
 	fn power(&mut self) -> ParseResult<Expr> {
-		let mut expr = self.primary()?;
+		let mut expr = self.call()?;
 
 		if self.match_token(Caret) {
 			let operator = self.previous();
@@ -438,6 +439,45 @@ impl Parser {
 		}
 
 		Ok(expr)
+	}
+
+	fn call(&mut self) -> ParseResult<Expr> {
+		let mut expr = self.primary()?;
+
+		loop {
+			let same_line = self.peek().line == self.previous().line;
+			if same_line && self.match_token(LeftParen) {
+				expr = self.finish_call(expr)?;
+			}
+			else {
+				break;
+			}
+		}
+
+		Ok(expr)
+	}
+	
+	fn finish_call(&mut self, callee: Expr) -> ParseResult<Expr> {
+		let mut args = vec![];
+
+		if self.peek().token_type != RightParen {
+			loop {
+				if args.len() >= MAX_ARGUMENTS {
+					return Err(ParseError::TooManyArguments {
+						max: MAX_ARGUMENTS,
+						span: self.peek().span(),
+					});
+				}
+				
+				args.push(self.expression()?);
+				if !self.match_token(Comma) {
+					break;
+				}
+			}
+		}
+
+		self.consume_with(RightParen, "close the argument list with ')'")?;
+		Ok(Call { callee: Box::from(callee), args })
 	}
 
 	fn primary(&mut self) -> ParseResult<Expr> {

@@ -230,10 +230,21 @@ impl<'e> Codegen<'e> {
     fn emit_expr(&mut self, expr: &Expr) {
         match expr {
             Expr::Literal(v) => self.emit_literal(v),
+
             Expr::Grouping(inner) => {
                 self.emitter.write("(");
                 self.emit_expr(inner);
                 self.emitter.write(")");
+            }
+
+            Expr::Variable(name) => {
+                self.emitter.write(&name.lexeme);
+            }
+
+            Expr::Assign { name, value } => {
+                self.emitter.write(&name.lexeme);
+                self.emitter.write_spaced("=");
+                self.emit_expr(value);
             }
 
             Expr::Table { fields, multiline } => {
@@ -294,14 +305,18 @@ impl<'e> Codegen<'e> {
                 self.emit_operand(right);
             }
 
-            Expr::Variable(name) => {
-                self.emitter.write(&name.lexeme);
-            }
+            Expr::Call { callee, args } => {
+                self.emit_operand(callee);
+                self.emitter.write("(");
 
-            Expr::Assign { name, value } => {
-                self.emitter.write(&name.lexeme);
-                self.emitter.write_spaced("=");
-                self.emit_expr(value);
+                for (i, arg) in args.iter().enumerate() {
+                    if i > 0 {
+                        self.emitter.write(", ");
+                    }
+                    self.emit_expr(arg);
+                }
+
+                self.emitter.write(")");
             }
 
             Expr::IfExpr { predicate, then_expr, else_expr } => {
@@ -714,6 +729,14 @@ mod tests {
         assert_eq!(
             compile("for i, item in inventory { x = item }"),
             "for i, item in inventory do\n\tx = item\nend\n"
+        );
+    }
+
+    #[test]
+    fn call_expression_and_statement() {
+        assert_eq!(
+            compile("let x = f(1, v(2, 3))\n"),
+            "local x = f(1, v(2, 3))\n"
         );
     }
 }

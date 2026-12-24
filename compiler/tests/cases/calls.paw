@@ -1,0 +1,9 @@
+# --- Test
+let x = 5
+let s = tostring(x)
+print("hello")
+
+# --- Expected
+local x = 5
+local s = tostring(x)
+print("hello")
