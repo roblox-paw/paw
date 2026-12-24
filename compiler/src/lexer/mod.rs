@@ -2,6 +2,7 @@
 pub(crate) mod parser;
 pub(crate) mod scanner;
 pub(crate) mod expr;
+pub(crate) mod number;
 
 use miette::SourceSpan;
 use strum::EnumString;

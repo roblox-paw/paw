@@ -1,0 +1,9 @@
+# --- Test
+let hex = 0xFF
+let small = 1.5e-3
+let big = 1_000_000
+
+# --- Expected
+local hex = 255
+local small = 0.0015
+local big = 1000000

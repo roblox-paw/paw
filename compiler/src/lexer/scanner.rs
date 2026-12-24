@@ -1,9 +1,16 @@
-use super::{LiteralValue::*, TokenType::*, *};
+use super::{
+	number::{has_radix_prefix, parse_number},
+	LiteralValue::*,
+	TokenType::*, 
+	*
+};
 use crate::core::{CompileErrors, LexError};
 
 use miette::SourceSpan;
 use std::collections::HashMap;
 use std::str::FromStr;
+
+type LexResult<T> = Result<T, LexError>;
 
 pub struct Scanner<'src> {
 	src: &'src str,
@@ -68,7 +75,7 @@ impl<'src> Scanner<'src> {
 		Ok(self.tokens)
 	}
 
-	fn scan_token(&mut self) -> Result<(), LexError> {
+	fn scan_token(&mut self) -> LexResult<()> {
 		let c = self.advance();
 
 		match c {
@@ -168,7 +175,7 @@ impl<'src> Scanner<'src> {
 		self.add_token(t)
 	}
 
-	fn identifier(&mut self) -> Result<(), LexError> {
+	fn identifier(&mut self) -> LexResult<()> {
 		while self.peek().is_alphanumeric() || self.peek() == '_' {
 			self.advance();
 		}
@@ -190,31 +197,51 @@ impl<'src> Scanner<'src> {
 		Ok(())
 	}
 
-	fn number(&mut self) -> Result<(), LexError> {
-		while self.is_digit() {
+	fn number(&mut self) -> LexResult<()> {
+		if !has_radix_prefix(&self.src[self.byte_offset(self.start)..]) {
+			self.decimal_digits();
+		}
+
+		while self.peek().is_alphanumeric() || self.peek() == '_' {
 			self.advance();
 		}
 
-		if self.peek() == '.' && self.peek_next().is_ascii_digit() {
-			self.advance();
-			while self.is_digit() {
-				self.advance();
-			}
-		}
-
-		let s = self.current_lexeme();
-		let value = s
-			.parse::<f64>()
-			.map_err(|_| LexError::InvalidNumber {
-				text: s.clone(),
-				span: self.current_span()
-			})?;
+		let text = self.current_lexeme();
+		let Some(value) = parse_number(&text) else {
+			return Err(LexError::InvalidNumber {
+				text,
+				span: self.current_span(),
+			});
+		};
 
 		self.add_token_lit(Number, Some(NumberValue(value)));
 		Ok(())
 	}
 
-	fn string(&mut self) -> Result<(), LexError> {
+	fn decimal_digits(&mut self) {
+		self.digits();
+
+		if self.peek() == '.' && self.peek_next().is_ascii_digit() {
+			self.advance();
+			self.digits();
+		}
+
+		if matches!(self.peek(), 'e' | 'E') {
+			self.advance();
+			if matches!(self.peek(), '+' | '-') {
+				self.advance();
+			}
+			self.digits();
+		}
+	}
+
+	fn digits(&mut self) {
+		while self.is_digit() || self.peek() == '_' {
+			self.advance();
+		}
+	}
+
+	fn string(&mut self) -> LexResult<()> {
 		let mut value = String::new();
 		let mut bad_escape: Option<LexError> = None;
 
@@ -262,7 +289,7 @@ impl<'src> Scanner<'src> {
 		Ok(())
 	}
 
-	fn decorator(&mut self) -> Result<(), LexError> {
+	fn decorator(&mut self) -> LexResult<()> {
 		if !self.peek().is_ascii_alphabetic() && self.peek() != '_' {
 			return Err(LexError::ExpectedIdentAfterAt {
 				span: self.current_span()
@@ -280,7 +307,7 @@ impl<'src> Scanner<'src> {
 		Ok(())
 	}
 
-	fn comment(&mut self) -> Result<(), LexError> {
+	fn comment(&mut self) -> LexResult<()> {
 		if self.char_match('[') {
 			return self.block_comment()
 		}
@@ -293,7 +320,7 @@ impl<'src> Scanner<'src> {
 		Ok(())
 	}
 	
-	fn block_comment(&mut self) -> Result<(), LexError> {
+	fn block_comment(&mut self) -> LexResult<()> {
 		while !self.is_at_end() {
 			let c = self.advance();
 			if c == '\n' {
@@ -385,6 +412,23 @@ mod tests {
 
 	fn scan(src: &str) -> Vec<Token> {
 		Scanner::new(src).scan_tokens().expect("scan failed")
+	}
+
+	fn number_value(src: &str) -> f64 {
+		match &scan(src)[0].literal {
+			Some(NumberValue(n)) => *n,
+			other => panic!("expected a number literal, got {other:?}"),
+		}
+	}
+
+	#[test]
+	fn numbers_ok() {
+		assert_eq!(number_value("42"), 42.0);
+		assert_eq!(number_value("1_000_000"), 1_000_000.0);
+		assert_eq!(number_value("2.75"), 2.75);
+		assert_eq!(number_value("1.5e-3"), 1.5e-3);
+		assert_eq!(number_value("0xFF"), 255.0);
+		assert_eq!(number_value("0xFF_FF"), 65535.0);
 	}
 
 	#[test]
