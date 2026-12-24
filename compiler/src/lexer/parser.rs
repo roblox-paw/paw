@@ -278,10 +278,14 @@ impl Parser {
 			}
 
 			match expr {
-				Variable(name) => Ok(Assign {name, value: Box::from(value) }),
+				Variable(_) | Field { .. } => Ok(Assign {
+					target: Box::from(expr),
+					value: Box::from(value) 
+				}),
 				_ => Err(ParseError::InvalidAssignTarget { span: eq_tok.span() }),
 			}
-		} else {
+		}
+		else {
 			Ok(expr)
 		}
 	}
@@ -448,6 +452,13 @@ impl Parser {
 			let same_line = self.peek().line == self.previous().line;
 			if same_line && self.match_token(LeftParen) {
 				expr = self.finish_call(expr)?;
+			}
+			else if self.match_token(Dot) {
+				let name = self.consume_with(
+					Identifier, 
+					"expected a field name after '.'"
+				)?;
+				expr = Field { name, object: Box::from(expr) };
 			}
 			else {
 				break;
@@ -1058,5 +1069,13 @@ mod tests {
 		] {
 			assert_eq!(error_count(src), 1, "{src}");
 		}
+	}
+
+	#[test]
+	fn field_then_call() {
+		let Expr::Call { callee, .. } = init_of("let f = c.get()") else {
+			panic!("expected a call");
+		};
+		assert!(matches!(*callee, Expr::Field { .. }));
 	}
 }

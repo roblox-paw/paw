@@ -1,0 +1,9 @@
+# --- Test
+let part = workspace.Part
+let size = part.Size.X
+print(part.Name)
+
+# --- Expected
+local part = workspace.Part
+local size = part.Size.X
+print(part.Name)

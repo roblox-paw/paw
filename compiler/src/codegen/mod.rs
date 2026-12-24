@@ -241,10 +241,16 @@ impl<'e> Codegen<'e> {
                 self.emitter.write(&name.lexeme);
             }
 
-            Expr::Assign { name, value } => {
-                self.emitter.write(&name.lexeme);
+            Expr::Assign { target, value } => {
+                self.emit_expr(target);
                 self.emitter.write_spaced("=");
                 self.emit_expr(value);
+            }
+
+            Expr::Field { name, object } => {
+                self.emit_operand(object);
+                self.emitter.write(".");
+                self.emitter.write(&name.lexeme);
             }
 
             Expr::Table { fields, multiline } => {
@@ -737,6 +743,22 @@ mod tests {
         assert_eq!(
             compile("let x = f(1, v(2, 3))\n"),
             "local x = f(1, v(2, 3))\n"
+        );
+    }
+
+    #[test]
+    fn assign_to_field_ok() {
+        assert_eq!(
+            compile("part.Anchored = true"),
+            "part.Anchored = true\n"
+        );
+    }
+
+    #[test]
+    fn field_access_ok() {
+        assert_eq!(
+            compile("let f = c.get()"),
+            "local f = c.get()\n"
         );
     }
 }

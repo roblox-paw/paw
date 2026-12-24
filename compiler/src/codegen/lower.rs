@@ -38,6 +38,7 @@ pub fn lower_expr(expr: &Expr) -> Option<LuauExpr> {
         Expr::Grouping(_)
         | Expr::Variable(_)
         | Expr::Assign { .. }
+        | Expr::Field { .. }
         | Expr::Table { .. }
         | Expr::Binary { .. }
         | Expr::Unary { .. }

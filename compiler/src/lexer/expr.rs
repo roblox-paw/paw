@@ -20,8 +20,12 @@ pub enum Expr {
     Variable(Token),
 
     Assign {
-        name: Token,
+        target: Box<Expr>,
         value: Box<Expr>,
+    },
+    Field {
+        name: Token,
+        object: Box<Expr>,
     },
     Table {
         fields: Vec<TableField>,
@@ -79,9 +83,12 @@ impl std::fmt::Display for Expr {
             Expr::Grouping(e) => write!(f, "(group {e})"),
             Expr::Variable(n) => write!(f, "(var {})", n.lexeme),
             
-            Expr::Assign { name, value } => {
-                write!(f, "(= {} {value})", name.lexeme)
-            }
+            Expr::Assign { target, value } => match target.as_ref() {
+                Expr::Variable(name) => write!(f, "(= {} {value})", name.lexeme),
+                other => write!(f, "(= {other} {value})"),
+            },
+            Expr::Field { name, object} => write!(f, "(. {object} {})", name.lexeme),
+
             Expr::Table { fields, .. } => {
                 write!(f, "(table")?;
                 for field in fields {
@@ -92,23 +99,23 @@ impl std::fmt::Display for Expr {
                     }
                 }
                 write!(f, ")")
-            }
+            },
             Expr::Binary { left, operator, right } => {
                 write!(f, "({} {left} {right})", operator.lexeme)
-            }
+            },
             Expr::Unary { operator, right } => {
                 write!(f, "({} {right})", operator.lexeme)
-            }
+            },
             Expr::Call { callee, args } => {
                 write!(f, "(call {callee}")?;
                 for arg in args {
                     write!(f, " {arg}")?;
                 }
                 write!(f, ")")
-            }
+            },
             Expr::IfExpr { predicate, then_expr, else_expr } => {
                 write!(f, "(if-expr {predicate} {then_expr} {else_expr})")
-            }
+            },
         }
     }
 }

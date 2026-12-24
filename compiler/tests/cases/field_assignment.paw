@@ -1,0 +1,9 @@
+# --- Test
+let part = Instance.new("Part")
+part.Anchored = true
+part.Size.X = 4
+
+# --- Expected
+local part = Instance.new("Part")
+part.Anchored = true
+part.Size.X = 4
