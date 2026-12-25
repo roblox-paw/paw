@@ -99,7 +99,7 @@ impl<'src> Scanner<'src> {
 			'+' => self.match_token('=', PlusEqual, Plus),
 			'*' => self.match_token('=', StarEqual, Star),
 			'%' => self.match_token('=', PercentEqual, Percent),
-			'^' => self.add_token(Caret),
+			'^' => self.match_token('=', CaretEqual, Caret),
             
 			'!' => self.match_token('=', BangEqual, Bang),
 			'<' => self.match_token('=', LessEqual, Less),
@@ -534,7 +534,7 @@ mod tests {
 			.iter()
 			.map(|t| t.token_type)
 			.collect::<Vec<_>>();
-		
+
 		assert_eq!(types("a.b"), vec![Identifier, Dot, Identifier, Eof]);
 		assert_eq!(types("1..10"), vec![Number, DotDot, Number, Eof]);
 		assert_eq!(types("1..=10"), vec![Number, DotDotEqual, Number, Eof]);

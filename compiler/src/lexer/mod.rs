@@ -26,7 +26,8 @@ pub enum TokenType {
 	Minus, MinusEqual,
 	Star, StarEqual,
 	Slash, SlashEqual, SlashSlash,
-    Percent, PercentEqual, Caret,
+    Percent, PercentEqual, 
+	Caret, CaretEqual,
     
     Pipe, Or, // |, ||
 	And, // and -> &&
@@ -77,8 +78,10 @@ impl TokenType {
 		use TokenType::*;
 		matches!(
 			self,
-			Equal | PlusEqual | MinusEqual |
-			StarEqual | SlashEqual | PercentEqual
+			Equal | 
+			PlusEqual | MinusEqual |
+			StarEqual | SlashEqual | 
+			PercentEqual | CaretEqual
 		)
 	}
 }
@@ -118,6 +121,7 @@ impl std::fmt::Display for TokenType {
 			Percent => "'%'",
 			PercentEqual => "'%='",
 			Caret => "'^'",
+			CaretEqual => "'^='",
 
 			Pipe => "'|'",
 			Or => "'||'",

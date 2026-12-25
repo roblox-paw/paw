@@ -2,8 +2,10 @@
 let coins = 0
 coins += 100
 coins /= 2
+coins ^= 2
 
 # --- Expected
 local coins = 0
 coins += 100
 coins /= 2
+coins ^= 2
