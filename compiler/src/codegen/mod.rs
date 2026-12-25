@@ -57,8 +57,12 @@ impl<'e> Codegen<'e> {
                 }
             }
 
-            Statement::Variable { names, init, kind } => {
+            Statement::Variable { names, init, kind, public } => {
                 self.emitter.emit_indent();
+                if *public {
+                    self.emitter.write("export ");
+                }
+
                 self.emitter.write(match kind {
                     VarKind::Let => "local ",
                     VarKind::Const => "const ",

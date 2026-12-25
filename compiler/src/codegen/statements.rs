@@ -25,6 +25,7 @@ pub enum Statement {
         names: Vec<Binding>,
         init: Option<Expr>,
         kind: VarKind,
+        public: bool,
     },
     If {
         predicate: Expr,
@@ -80,7 +81,7 @@ impl std::fmt::Display for Statement {
                 write!(f, ")")
             }
 
-            Statement::Variable { names, init, kind } => {
+            Statement::Variable { names, init, kind, .. } => {
                 let names: Vec<&str> = names
                     .iter()
                     .map(|v| v.name.lexeme.as_str())
@@ -110,7 +111,7 @@ impl std::fmt::Display for Statement {
 
                 write!(f, "(for [{}] in {iter})", names.join(", "))
             }
-            
+
             Statement::Return(values) => {
                 write!(f, "(return")?;
                 for v in values {

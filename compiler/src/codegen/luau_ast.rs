@@ -1,7 +1,9 @@
 #[derive(Debug)]
 pub enum LuauStmt {
     Local {
+        is_export: bool,
         is_const: bool,
+        
         name: String,
         type_: Option<String>,
         init: Option<LuauExpr>,

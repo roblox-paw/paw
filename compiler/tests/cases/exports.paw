@@ -1,0 +1,7 @@
+# --- Test
+pub let coins: num = 10
+pub const MAX_COINS: num = 1_000_000
+
+# --- Expected
+export local coins: number = 10
+export const MAX_COINS: number = 1000000

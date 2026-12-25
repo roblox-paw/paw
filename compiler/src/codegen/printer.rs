@@ -24,7 +24,11 @@ impl<'p, 'e> Printer<'p, 'e> {
 
     pub fn stmt(&mut self, stmt: &LuauStmt) {
         match stmt {
-            LuauStmt::Local { is_const, name, type_, init } => {
+            LuauStmt::Local { is_export, is_const, name, type_, init } => {
+                if *is_export {
+                    self.emitter.word("export");
+                }
+                
                 let literal = match *is_const {
                     false => "local",
                     true => "const",

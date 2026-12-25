@@ -60,18 +60,25 @@ impl Parser {
 	}
 
 	fn declaration(&mut self) -> ParseResult<Statement> {
+		let is_public = self.peek().token_type == Pub
+			&& matches!(self.peek_next().token_type, Let | Const);
+
+		if is_public {
+			self.advance();
+		}
+		
 		if self.match_token(Let) {
-			self.var_declaration(VarKind::Let)
+			self.var_declaration(VarKind::Let, is_public)
 		} 
 		else if self.match_token(Const) {
-			self.var_declaration(VarKind::Const)
+			self.var_declaration(VarKind::Const, is_public)
 		} 
 		else {
 			self.statement()
 		}
 	}
 
-	fn var_declaration(&mut self, kind: VarKind) -> ParseResult<Statement> {
+	fn var_declaration(&mut self, kind: VarKind, public: bool) -> ParseResult<Statement> {
 		let mut names = vec![self.binding()?];
 
 		while self.match_token(Comma) {
@@ -99,7 +106,7 @@ impl Parser {
 			None
 		};
 
-		Ok(Statement::Variable { names, init, kind })
+		Ok(Statement::Variable { names, init, kind, public })
 	}
 
 	fn declaration_info(&mut self, stmts: &mut Vec<Statement>) {
