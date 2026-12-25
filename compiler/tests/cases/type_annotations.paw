@@ -1,0 +1,13 @@
+# --- Test
+let i: num = 0
+let s: str = "test_string"
+let b: bool?
+let t: [num] = {}
+const VALUE: num = 100
+
+# --- Expected
+local i: number = 0
+local s: string = "test_string"
+local b: boolean?
+local t: {number} = {}
+const VALUE: number = 100

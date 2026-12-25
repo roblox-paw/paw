@@ -24,13 +24,17 @@ impl<'p, 'e> Printer<'p, 'e> {
 
     pub fn stmt(&mut self, stmt: &LuauStmt) {
         match stmt {
-            LuauStmt::Local { is_const, name, init } => {
+            LuauStmt::Local { is_const, name, type_, init } => {
                 let literal = match *is_const {
                     false => "local",
                     true => "const",
                 };
                 self.emitter.word(literal);
-                self.emitter.word(name);
+                
+                match type_ {
+                    Some(t) => self.emitter.word(&format!("{name}: {t}")),
+                    None => self.emitter.word(name),
+                }
 
                 if let Some(expr) = init {
                     self.emitter.op("=");

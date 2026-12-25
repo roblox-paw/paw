@@ -1,5 +1,9 @@
 #![allow(dead_code)]
-use crate::lexer::{Token, expr::Expr};
+use crate::lexer::{
+    Token,
+    expr::Expr,
+    type_expr::TypeExpr,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum VarKind {
@@ -13,6 +17,7 @@ pub enum Statement {
     Block(Vec<Statement>),
     Variable {
         name: Token,
+        type_: Option<TypeExpr>,
         init: Option<Expr>,
         kind: VarKind,
     },
@@ -70,7 +75,7 @@ impl std::fmt::Display for Statement {
                 write!(f, ")")
             }
 
-            Statement::Variable { name, init, kind } => match init {
+            Statement::Variable { name, init, kind, .. } => match init {
                 Some(e) => write!(f, "({kind} {} {e})", name.lexeme),
                 None => write!(f, "({kind} {})", name.lexeme),
             }

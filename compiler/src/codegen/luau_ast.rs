@@ -3,6 +3,7 @@ pub enum LuauStmt {
     Local {
         is_const: bool,
         name: String,
+        type_: Option<String>,
         init: Option<LuauExpr>,
     }
 }

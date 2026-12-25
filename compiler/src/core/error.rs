@@ -164,6 +164,27 @@ pub enum ParseError {
         span: SourceSpan,
     },
 
+    #[error("'{name}' variable expects a type or a value")]
+    #[diagnostic(
+        code(paw::parser::expected_type_or_value),
+        help("annotate a type or set a value to that variable")
+    )]
+    ExpectedTypeOrValue {
+        name: String,
+        #[label("no type or no value")]
+        span: SourceSpan,
+    },
+
+    #[error("expected a type")]
+    #[diagnostic(
+        code(paw::parser::expected_type),
+        help("todo help comment") // todo
+    )]
+    ExpectedType {
+        #[label("not a type")]
+        span: SourceSpan,
+    },
+
     #[error("expected an expression")]
     #[diagnostic(code(paw::parser::expected_expression))]
     ExpectedExpression {

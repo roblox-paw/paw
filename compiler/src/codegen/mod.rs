@@ -4,6 +4,7 @@ pub(crate) mod statements;
 pub(crate) mod luau_ast;
 pub(crate) mod lower;
 pub(crate) mod printer;
+pub(crate) mod types;
 
 use crate::lexer::{LiteralValue, Token, TokenType, expr::{Expr, TableField, TableKey}};
 use crate::codegen::{emitter::Emitter, printer::{Printer, quote_string}, statements::{Statement, VarKind}};
@@ -56,13 +57,18 @@ impl<'e> Codegen<'e> {
                 }
             }
 
-            Statement::Variable { name, init, kind } => {
+            Statement::Variable { name, type_, init, kind } => {
                 self.emitter.emit_indent();
                 self.emitter.write(match kind {
                     VarKind::Let => "local ",
                     VarKind::Const => "const ",
                 });
                 self.emitter.write(&name.lexeme);
+
+                if let Some(type_) = type_ {
+                    self.emitter.write(": ");
+                    self.emitter.write(&type_.to_luau());
+                }
 
                 if let Some(expr) = init {
                     self.emitter.write_spaced("=");
@@ -456,7 +462,13 @@ mod tests {
 
     #[test]
     fn let_no_init_fallback() {
-        assert_eq!(compile("let x"), "local x\n");
+        assert_eq!(compile("let x: num"), "local x: number\n");
+    }
+
+    #[test]
+    #[should_panic]
+    fn let_no_init_or_type_panics() {
+        compile("let x");
     }
 
     #[test]

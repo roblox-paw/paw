@@ -5,7 +5,8 @@ use crate::core::{CompileErrors, ParseError};
 use super::{
 	TokenType, TokenType::*,
 	Token, LiteralValue,
-	expr::{Expr, Expr::*, TableField, TableKey}
+	expr::{Expr, Expr::*, TableField, TableKey},
+	type_expr::TypeExpr,
 };
 
 type ParseResult<T> = Result<T, ParseError>;
@@ -72,9 +73,10 @@ impl Parser {
 
 	fn var_declaration(&mut self, kind: VarKind) -> ParseResult<Statement> {
 		let name = self.consume(Identifier)?;
+		let type_ = self.match_token(Colon)
+			.then(|| self.type_expr())
+			.transpose()?;
 
-		// todo DO NOT FORGET!!!!!
-		// when type annotations land, require init OR type annotation for `let`
 		let init = if self.match_token(Equal) {
 			Some(self.expression()?)
 		} 
@@ -82,12 +84,18 @@ impl Parser {
 			return Err(ParseError::ConstRequiresInitializer {
 				span: self.previous().span(),
 			})
-		} 
+		}
+		else if type_.is_none() {
+			return Err(ParseError::ExpectedTypeOrValue {
+				name: name.lexeme.clone(),
+				span: name.span(),
+			});
+		}
 		else {
 			None
 		};
 
-		Ok(Statement::Variable { name, init, kind })
+		Ok(Statement::Variable { name, type_, init, kind })
 	}
 
 	fn declaration_info(&mut self, stmts: &mut Vec<Statement>) {
@@ -516,7 +524,7 @@ impl Parser {
 				self.consume(RightBrace)?;
 
 				result = IfExpr { predicate, then_expr, else_expr }
-			}
+			},
 
 			LeftBrace => {
 				self.advance();
@@ -544,7 +552,7 @@ impl Parser {
 
 				self.consume_with(RightBrace, "add a closing '}' to end the table")?;
 				result = Table { fields, multiline }
-			}
+			},
 
 			LeftParen => {
 				self.advance();
@@ -552,17 +560,17 @@ impl Parser {
 				let expr = self.expression()?;
 				self.consume(RightParen)?;
 				result = Grouping(Box::from(expr))
-			}
+			},
 
 			Str | Number | True | False | Nil => {
 				self.advance();
 				result = Literal(LiteralValue::from_token(token))
-			}
+			},
 
 			Identifier => {
 				self.advance();
 				result = Variable(self.previous())
-			}
+			},
 
 			_ => return Err(ParseError::ExpectedExpression {
 				span: self.peek().span()
@@ -621,6 +629,125 @@ impl Parser {
 		// value or [index]: value
 		let value = self.expression()?;
 		Ok(TableField { key: TableKey::None, value })
+	}
+
+	fn type_expr(&mut self) -> ParseResult<TypeExpr> {
+		let first = self.type_postfix()?;
+		if self.peek().token_type != Pipe {
+			return Ok(first);
+		}
+
+		let mut parts = vec![first];
+		while self.match_token(Pipe) {
+			parts.push(
+				self.type_postfix()?
+			);
+		}
+
+		Ok(TypeExpr::Union(parts))
+	}
+
+	fn type_postfix(&mut self) -> ParseResult<TypeExpr> {
+		let mut type_ = self.type_atom()?;
+
+		while self.match_token(Question) {
+			type_ = TypeExpr::Optional(
+				Box::from(type_)
+			);
+		}
+
+		Ok(type_)
+	}
+
+	fn type_atom(&mut self) -> ParseResult<TypeExpr> {
+		let token = self.advance();
+
+		match token.token_type {
+			Identifier | Nil => {
+				let args = if self.match_token(Less) {
+					self.type_list(Greater)?
+				}
+				else {
+					vec![]
+				};
+				Ok(TypeExpr::Named { name: token, args })
+			},
+
+			LeftBracket => {
+				let inner = self.type_expr()?;
+				self.consume_with(RightBracket, "close the array type with ']'")?;
+				Ok(TypeExpr::Array(Box::from(inner)))
+			},
+
+			LeftParen => {
+				let mut parts = self.type_list(RightParen)?;
+				match parts.len() {
+					0 => Ok(TypeExpr::Unit),
+					1 => Ok(parts.remove(0)),
+					_ => Ok(TypeExpr::Tuple(parts)),
+				}
+			},
+
+			Pipe => {
+				let params = self.type_list(Pipe)?;
+				self.function_type(params)
+			},
+
+			LeftBrace => self.table_type(),
+			Or => self.function_type(vec![]),
+
+			_ => Err(ParseError::ExpectedType {
+				span: token.span()
+			}),
+		}
+	}
+
+	fn type_list(&mut self, close: TokenType) -> ParseResult<Vec<TypeExpr>> {
+		let mut types = vec![];
+
+		while self.peek().token_type != close {
+			let item = if close == Pipe {
+				self.type_postfix()?
+			}
+			else {
+				self.type_expr()?
+			};
+
+			types.push(item);
+			if !self.match_token(Comma) {
+				break;
+			}
+		}
+
+		self.consume_with(close, "close the type list")?;
+		Ok(types)
+	}
+
+	fn table_type(&mut self) -> ParseResult<TypeExpr> {
+		let mut fields = vec![];
+
+		while self.peek().token_type != RightBrace && !self.is_at_end() {
+			let name = self.consume_with(Identifier, "write a field name")?;
+			self.consume_with(Colon, "add ':' after the field name")?;
+			
+			fields.push((name, self.type_expr()?));
+			if !self.match_token(Comma) {
+				break;
+			}
+		}
+
+		self.consume_with(RightBrace, "close the table type")?;
+		Ok(TypeExpr::Table(fields))
+	}
+
+	fn function_type(&mut self, params: Vec<TypeExpr>) -> ParseResult<TypeExpr> {
+		self.consume_with(Arrow, "add arrow and a return type")?;
+		let ret = self.type_expr()?;
+
+		Ok(TypeExpr::Function {
+			params,
+			ret: Box::from(ret),
+		})
 	}
 
 	fn expect_for_var(&mut self) -> ParseResult<Token> {
@@ -839,6 +966,12 @@ mod tests {
 
 	#[test]
 	fn declare_var_fallback_ok() {
+		assert!(parse_str("let x: num").is_ok());
+	}
+
+	#[test]
+	#[should_panic]
+	fn declare_var_without_type_panics() {
 		assert!(parse_str("let x").is_ok());
 	}
 
@@ -1078,5 +1211,25 @@ mod tests {
 			panic!("expected a call");
 		};
 		assert!(matches!(*callee, Expr::Field { .. }));
+	}
+
+	#[test]
+	fn typed_variable_ok() {
+		assert!(parse_str("let x: num = 1").is_ok());
+	}
+
+	#[test]
+	fn complex_types_ok() {
+		let src = "let f: |str, num?| -> ()\n\
+			let x: num | bool | nil\n\
+			let t: { x: num, y: num }";
+
+		assert!(parse_str(src).is_ok());
+	}
+
+	#[test]
+	#[should_panic]
+	fn missing_type_panics() {
+		parse_str("let x: = 1").unwrap();
 	}
 }
