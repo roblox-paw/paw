@@ -1,5 +1,5 @@
 #![allow(dead_code)]
-use crate::codegen::statements::{Statement, VarKind};
+use crate::codegen::statements::{Binding, Statement, VarKind};
 use crate::core::{CompileErrors, ParseError};
 
 use super::{
@@ -72,10 +72,11 @@ impl Parser {
 	}
 
 	fn var_declaration(&mut self, kind: VarKind) -> ParseResult<Statement> {
-		let name = self.consume(Identifier)?;
-		let type_ = self.match_token(Colon)
-			.then(|| self.type_expr())
-			.transpose()?;
+		let mut names = vec![self.binding()?];
+
+		while self.match_token(Comma) {
+			names.push(self.binding()?);
+		}
 
 		let init = if self.match_token(Equal) {
 			Some(self.expression()?)
@@ -85,17 +86,20 @@ impl Parser {
 				span: self.previous().span(),
 			})
 		}
-		else if type_.is_none() {
+		else if let Some(untyped) = names
+			.iter()
+			.find(|b| b.type_.is_none()) 
+		{
 			return Err(ParseError::ExpectedTypeOrValue {
-				name: name.lexeme.clone(),
-				span: name.span(),
+				name: untyped.name.lexeme.clone(),
+				span: untyped.name.span(),
 			});
 		}
 		else {
 			None
 		};
 
-		Ok(Statement::Variable { name, type_, init, kind })
+		Ok(Statement::Variable { names, init, kind })
 	}
 
 	fn declaration_info(&mut self, stmts: &mut Vec<Statement>) {
@@ -247,19 +251,17 @@ impl Parser {
 		let has_value = !self.is_at_end() 
 			&& self.peek().token_type != RightBrace
 			&& self.peek().line == return_line;
+		
+		let mut values = vec![];
+		if has_value {
+			values.push(self.return_field()?);
 
-		let value_span = self.peek().span();
-		let value = has_value
-			.then(|| self.expression())
-			.transpose()?;
-
-		if let Some(Assign { .. }) = value {
-			return Err(ParseError::ReturnAssignment {
-				span: value_span
-			});
+			while self.match_token(Comma) {
+				values.push(self.return_field()?);
+			}
 		}
 		
-		Ok(Statement::Return(value))
+		Ok(Statement::Return(values))
 	}
 	
 	fn expression_statement(&mut self) -> ParseResult<Statement> {
@@ -270,6 +272,15 @@ impl Parser {
 				span: self.previous().span()
 			}),
 		}
+	}
+
+	fn binding(&mut self) -> ParseResult<Binding> {
+		let name = self.consume(Identifier)?;
+		let type_ = self.match_token(Colon)
+			.then(|| self.type_expr())
+			.transpose()?;
+
+		Ok(Binding { name, type_ })
 	}
 
 	fn assignment(&mut self) -> ParseResult<Expr> {
@@ -631,6 +642,16 @@ impl Parser {
 		Ok(TableField { key: TableKey::None, value })
 	}
 
+	fn return_field(&mut self) -> ParseResult<Expr> {
+		let span = self.peek().span();
+		match self.expression()? {
+			Assign { .. } => Err(ParseError::ReturnAssignment {
+				span,
+			}),
+			value => Ok(value),
+		}
+	}
+
 	fn type_expr(&mut self) -> ParseResult<TypeExpr> {
 		let first = self.type_postfix()?;
 		if self.peek().token_type != Pipe {
@@ -982,6 +1003,17 @@ mod tests {
 	}
 
 	#[test]
+	fn declare_var_multiple_idents_ok() {
+		assert!(parse_str("let result, err = add(5, 10)").is_ok());
+	}
+
+	#[test]
+	#[should_panic]
+	fn declare_var_trailing_comma_panics() {
+		parse_str("let result, = add(5, 10)").unwrap();
+	}
+
+	#[test]
 	#[should_panic]
 	fn unclosed_paren_panics() {
 		parse_str("(1 + 2").unwrap();
@@ -1231,5 +1263,17 @@ mod tests {
 	#[should_panic]
 	fn missing_type_panics() {
 		parse_str("let x: = 1").unwrap();
+	}
+
+	#[test]
+	fn return_multiple_values_ok() {
+		let stmts = parse_str("return false, \"error\"")
+			.expect("parse failed");
+
+		assert!(matches!(
+			&stmts[0], 
+			Statement::Return(values)
+			if values.len() == 2
+		));
 	}
 }

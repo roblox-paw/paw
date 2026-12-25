@@ -3,7 +3,11 @@ use crate::lexer::{LiteralValue, expr::Expr};
 
 pub fn lower_stmt(stmt: &Statement) -> Option<LuauStmt> {
     match stmt {
-        Statement::Variable { name, type_, init, kind } => {
+        Statement::Variable { names, init, kind } => {
+            let [binding] = names.as_slice() else {
+                return None
+            };
+            
             let init = match init {
                 Some(expr) => Some(lower_expr(expr)?),
                 None => None,
@@ -14,8 +18,9 @@ pub fn lower_stmt(stmt: &Statement) -> Option<LuauStmt> {
                     VarKind::Let => false,
                     VarKind::Const => true,
                 },
-                name: name.lexeme.clone(),
-                type_: type_
+                name: binding.name.lexeme.clone(),
+                type_: binding
+                    .type_
                     .as_ref()
                     .map(|t| t.to_luau()),
                 init,

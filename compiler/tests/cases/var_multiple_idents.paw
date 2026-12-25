@@ -1,0 +1,7 @@
+# --- Test
+let result, err = add(5, 10)
+let x: num, y: num = point()
+
+# --- Expected
+local result, err = add(5, 10)
+local x: number, y: number = point()

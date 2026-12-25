@@ -12,12 +12,17 @@ pub enum VarKind {
 }
 
 #[derive(Debug)]
+pub struct Binding {
+    pub name: Token,
+    pub type_: Option<TypeExpr>,
+}
+
+#[derive(Debug)]
 pub enum Statement {
     Expression(Expr),
     Block(Vec<Statement>),
     Variable {
-        name: Token,
-        type_: Option<TypeExpr>,
+        names: Vec<Binding>,
         init: Option<Expr>,
         kind: VarKind,
     },
@@ -37,7 +42,7 @@ pub enum Statement {
         step: Option<Expr>,
         body: Box<Statement>,
     },
-    Return(Option<Expr>),
+    Return(Vec<Expr>),
     Continue,
     Break,
 }
@@ -75,9 +80,16 @@ impl std::fmt::Display for Statement {
                 write!(f, ")")
             }
 
-            Statement::Variable { name, init, kind, .. } => match init {
-                Some(e) => write!(f, "({kind} {} {e})", name.lexeme),
-                None => write!(f, "({kind} {})", name.lexeme),
+            Statement::Variable { names, init, kind } => {
+                let names: Vec<&str> = names
+                    .iter()
+                    .map(|v| v.name.lexeme.as_str())
+                    .collect();
+                
+                match init {
+                    Some(e) => write!(f, "({kind} {} {e})", names.join(",")),
+                    None => write!(f, "({kind} {})", names.join(",")),
+                }
             }
             
             Statement::If { predicate, then, else_block } => match else_block {
@@ -98,10 +110,13 @@ impl std::fmt::Display for Statement {
 
                 write!(f, "(for [{}] in {iter})", names.join(", "))
             }
-
-            Statement::Return(v) => match v {
-                Some(e) => write!(f, "(return {e})"),
-                None => write!(f, "(return)"),
+            
+            Statement::Return(values) => {
+                write!(f, "(return")?;
+                for v in values {
+                    write!(f, " {v}")?;
+                }
+                write!(f, ")")
             }
 
             Statement::Continue => write!(f, "(continue)"),

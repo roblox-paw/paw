@@ -57,17 +57,26 @@ impl<'e> Codegen<'e> {
                 }
             }
 
-            Statement::Variable { name, type_, init, kind } => {
+            Statement::Variable { names, init, kind } => {
                 self.emitter.emit_indent();
                 self.emitter.write(match kind {
                     VarKind::Let => "local ",
                     VarKind::Const => "const ",
                 });
-                self.emitter.write(&name.lexeme);
 
-                if let Some(type_) = type_ {
-                    self.emitter.write(": ");
-                    self.emitter.write(&type_.to_luau());
+                for (i, binding) in names
+                    .iter()
+                    .enumerate()
+                {
+                    if i > 0 {
+                        self.emitter.write(", ");
+                    }
+                    self.emitter.write(&binding.name.lexeme);
+
+                    if let Some(type_) = &binding.type_ {
+                        self.emitter.write(": ");
+                        self.emitter.write(&type_.to_luau());
+                    }
                 }
 
                 if let Some(expr) = init {
@@ -93,11 +102,17 @@ impl<'e> Codegen<'e> {
                 self.emitter.writeln("end");
             }
 
-            Statement::Return(value) => {
+            Statement::Return(values) => {
                 self.emitter.emit_indent();
                 self.emitter.write("return");
-                if let Some(expr) = value {
-                    self.emitter.write(" ");
+
+                for (i, expr) in values
+                    .iter()
+                    .enumerate()
+                {
+                    self.emitter.write(
+                        if i == 0 { " " } else { ", " }
+                    );
                     self.emit_expr(expr);
                 }
                 self.emitter.newline();
@@ -771,6 +786,14 @@ mod tests {
         assert_eq!(
             compile("let f = c.get()"),
             "local f = c.get()\n"
+        );
+    }
+
+    #[test]
+    fn return_multiple_values_ok() {
+        assert_eq!(
+            compile("return true, \"success\""),
+            "return true, \"success\"\n"
         );
     }
 }

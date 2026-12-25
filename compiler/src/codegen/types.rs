@@ -86,7 +86,11 @@ mod tests {
             .expect("parse failed")
             .remove(0)
         {
-            Statement::Variable { type_: Some(t), .. } => t.to_luau(),
+            Statement::Variable { mut names, .. } => names
+                .remove(0)
+                .type_
+                .expect("no type")
+                .to_luau(),
             other => panic!("expected a typed variable, got {other:?}"),
         }
     }
