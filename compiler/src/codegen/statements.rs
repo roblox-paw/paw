@@ -17,6 +17,13 @@ pub struct Binding {
     pub type_: Option<TypeExpr>,
 }
 
+// this thing is for future
+#[derive(Debug)]
+pub struct Decorator {
+    pub name: Token,
+    pub args: Vec<(Token, Expr)>,
+}
+
 #[derive(Debug)]
 pub enum Statement {
     Expression(Expr),
@@ -25,7 +32,7 @@ pub enum Statement {
         names: Vec<Binding>,
         init: Option<Expr>,
         kind: VarKind,
-        public: bool,
+        is_public: bool,
     },
     If {
         predicate: Expr,
@@ -42,6 +49,17 @@ pub enum Statement {
         iter: Expr,
         step: Option<Expr>,
         body: Box<Statement>,
+    },
+    Function {
+        name: Token,
+        params: Vec<Binding>,
+
+        ret: Option<TypeExpr>,
+        body: Vec<Statement>,
+        decorators: Vec<Decorator>,
+
+        is_public: bool,
+        is_async: bool,
     },
     Return(Vec<Expr>),
     Continue,
@@ -110,6 +128,17 @@ impl std::fmt::Display for Statement {
                     .collect();
 
                 write!(f, "(for [{}] in {iter})", names.join(", "))
+            }
+
+            Statement::Function { name, params, body, .. } => {
+                write!(f, "(fn {}", name.lexeme)?;
+                for p in params {
+                    write!(f, " {}", p.name.lexeme)?;
+                }
+                for s in body {
+                    write!(f, " {s}")?;
+                }
+                write!(f, ")")
             }
 
             Statement::Return(values) => {

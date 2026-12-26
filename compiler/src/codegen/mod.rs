@@ -6,8 +6,17 @@ pub(crate) mod lower;
 pub(crate) mod printer;
 pub(crate) mod types;
 
-use crate::lexer::{LiteralValue, Token, TokenType, expr::{Expr, TableField, TableKey}};
-use crate::codegen::{emitter::Emitter, printer::{Printer, quote_string}, statements::{Statement, VarKind}};
+use crate::lexer::{
+    LiteralValue, 
+    Token, TokenType, 
+    expr::{Expr, TableField, TableKey},
+    type_expr::TypeExpr,
+};
+use crate::codegen::{
+    emitter::Emitter, 
+    printer::{Printer, quote_string}, 
+    statements::{Statement, VarKind},
+};
 
 use std::collections::HashMap;
 use std::io;
@@ -57,9 +66,9 @@ impl<'e> Codegen<'e> {
                 }
             }
 
-            Statement::Variable { names, init, kind, public } => {
+            Statement::Variable { names, init, kind, is_public } => {
                 self.emitter.emit_indent();
-                if *public {
+                if *is_public {
                     self.emitter.write("export ");
                 }
 
@@ -104,22 +113,6 @@ impl<'e> Codegen<'e> {
 
                 self.emit_else_chain(else_block);
                 self.emitter.writeln("end");
-            }
-
-            Statement::Return(values) => {
-                self.emitter.emit_indent();
-                self.emitter.write("return");
-
-                for (i, expr) in values
-                    .iter()
-                    .enumerate()
-                {
-                    self.emitter.write(
-                        if i == 0 { " " } else { ", " }
-                    );
-                    self.emit_expr(expr);
-                }
-                self.emitter.newline();
             }
 
             Statement::Loop(body) => {
@@ -218,6 +211,71 @@ impl<'e> Codegen<'e> {
                 self.emit_stmt(body);
                 self.emitter.dedent();
                 self.emitter.writeln("end");
+            }
+
+            // functions are still W.I.P (like the whole language is lol)
+            // what I mean is that async and decorators are parsed but do nothing yet
+            // i'm going to fully add them when I get to the paw runtime that is planned in the spec
+            Statement::Function { name, params, ret, body, is_public, .. } => {
+                self.emitter.emit_indent();
+                self.emitter.write(if *is_public {
+                    "export function "
+                }
+                else {
+                    "local function "
+                });
+
+                self.emitter.write(&name.lexeme);
+                self.emitter.write("(");
+
+                for (i, param) in params
+                    .iter()
+                    .enumerate()
+                {
+                    if i > 0 {
+                        self.emitter.write(", ");
+                    }
+
+                    self.emitter.write(&param.name.lexeme);
+                    if let Some(type_) = &param.type_ {
+                        self.emitter.write(": ");
+                        self.emitter.write(&type_.to_luau());
+                    }
+                }
+
+                self.emitter.write(")");
+                if let Some(type_) = ret
+                    .as_ref()
+                    .filter(|t| !matches!(t, TypeExpr::Unit))
+                {
+                    self.emitter.write(": ");
+                    self.emitter.write(&type_.to_luau());
+                }
+
+                self.emitter.newline();
+                self.emitter.indent();
+
+                for s in body {
+                    self.emit_stmt(s);
+                }
+                self.emitter.dedent();
+                self.emitter.writeln("end");
+            }
+
+            Statement::Return(values) => {
+                self.emitter.emit_indent();
+                self.emitter.write("return");
+
+                for (i, expr) in values
+                    .iter()
+                    .enumerate()
+                {
+                    self.emitter.write(
+                        if i == 0 { " " } else { ", " }
+                    );
+                    self.emit_expr(expr);
+                }
+                self.emitter.newline();
             }
 
             Statement::Continue => self.emitter.writeln("continue"),

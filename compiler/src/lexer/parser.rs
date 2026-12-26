@@ -1,5 +1,5 @@
 #![allow(dead_code)]
-use crate::codegen::statements::{Binding, Statement, VarKind};
+use crate::codegen::statements::{Binding, Statement, VarKind, Decorator};
 use crate::core::{CompileErrors, ParseError};
 
 use super::{
@@ -31,7 +31,10 @@ impl Parser {
 		let mut statements = vec![];
 
 		while !self.is_at_end() {
-			self.declaration_info(&mut statements);
+			self.declaration_info(
+				&mut statements,
+				Self::declaration
+			)
 		}
 
 		if self.errors.is_empty() {
@@ -59,6 +62,26 @@ impl Parser {
 		Ok(expr)
 	}
 
+	fn tail_expression(&mut self) -> Option<Expr> {
+		let start = self.current;
+		match self.expression() {
+			Ok(expr) if self.peek().token_type == RightBrace 
+				&& !matches!(expr, Assign { .. }) => Some(expr),
+
+			_ => {
+				self.current = start;
+				None
+			}
+		}
+	}
+
+	fn tail_or_declaration(&mut self) -> ParseResult<Statement> {
+		match self.tail_expression() {
+			Some(value) => Ok(Statement::Return(vec![value])),
+			None => self.declaration(),
+		}
+	}
+
 	fn declaration(&mut self) -> ParseResult<Statement> {
 		let is_public = self.peek().token_type == Pub
 			&& matches!(self.peek_next().token_type, Let | Const);
@@ -67,7 +90,10 @@ impl Parser {
 			self.advance();
 		}
 		
-		if self.match_token(Let) {
+		if matches!(self.peek().token_type, Fn | Decorator | Pub | Async) {
+			self.function_declaration()
+		}
+		else if self.match_token(Let) {
 			self.var_declaration(VarKind::Let, is_public)
 		} 
 		else if self.match_token(Const) {
@@ -78,7 +104,7 @@ impl Parser {
 		}
 	}
 
-	fn var_declaration(&mut self, kind: VarKind, public: bool) -> ParseResult<Statement> {
+	fn var_declaration(&mut self, kind: VarKind, is_public: bool) -> ParseResult<Statement> {
 		let mut names = vec![self.binding()?];
 
 		while self.match_token(Comma) {
@@ -106,16 +132,47 @@ impl Parser {
 			None
 		};
 
-		Ok(Statement::Variable { names, init, kind, public })
+		Ok(Statement::Variable { names, init, kind, is_public })
 	}
 
-	fn declaration_info(&mut self, stmts: &mut Vec<Statement>) {
+	fn function_declaration(&mut self) -> ParseResult<Statement> {
+		let mut decorators = vec![];
+		while self.peek().token_type == Decorator {
+			decorators.push(self.decorator()?);
+		}
+
+		let (is_public, is_async) = (
+			self.match_token(Pub), 
+			self.match_token(Async)
+		);
+		self.consume_with(Fn, "only functions can be declared here")?;
+
+		let name = self.consume_with(Identifier, "write the function name")?;
+		self.consume(LeftParen)?;
+
+		let params = self.comma_list(RightParen, Self::param)?;
+		let ret = self.type_optional(Arrow)?;
+
+		let returns = ret
+			.as_ref()
+			.is_some_and(|t| !matches!(t, TypeExpr::Unit));
+
+		let body = self.function_body(returns)?;
+		Ok(Statement::Function { name, params, ret, body, decorators, is_public, is_async })
+	}
+
+	fn declaration_info(
+		&mut self, 
+		stmts: &mut Vec<Statement>,
+		parse: fn(&mut Self) -> ParseResult<Statement>,
+	) {
 		let start = self.peek().span();
-		let ended_by = stmts.last()
+		let ended_by = stmts
+			.last()
 			.is_some_and(Statement::ends_block)
 			.then(|| self.previous().span());
 
-		match self.declaration() {
+		match parse(self) {
 			Ok(stmt) => {
 				if let Some(ended_by) = ended_by {
 					self.errors.push(ParseError::UnreachableCode {
@@ -159,12 +216,16 @@ impl Parser {
 		}
 	}
 
-	fn block(&mut self) -> ParseResult<Statement> {
-		let open = self.consume_with(LeftBrace, "add an opening '{' to start the block")?;
+	fn statements(
+		&mut self,
+		parse: fn(&mut Self) -> ParseResult<Statement>,
+
+	) -> ParseResult<Vec<Statement>> {
+		let open = self.consume(LeftBrace)?;
 		let mut statements = vec![];
 
 		while !self.is_at_end() && self.peek().token_type != RightBrace {
-			self.declaration_info(&mut statements);
+			self.declaration_info(&mut statements, parse);
 		}
 
 		if self.is_at_end() {
@@ -174,7 +235,13 @@ impl Parser {
 		}
 
 		self.consume(RightBrace)?;
-		Ok(Statement::Block(statements))
+		Ok(statements)
+	}
+
+	fn block(&mut self) -> ParseResult<Statement> {
+		Ok(Statement::Block(
+			self.statements(Self::declaration)?
+		))
 	}
 	
 	fn if_statement(&mut self) -> ParseResult<Statement> {
@@ -237,7 +304,7 @@ impl Parser {
 			ident.push(self.expect_for_var()?);
 		}
 
-		self.consume_with(In, "expected 'in' here after identifier")?;
+		self.consume(In)?;
 		let iter = self.range()?;
 
 		let step_span = self.peek_next().span();
@@ -283,9 +350,7 @@ impl Parser {
 
 	fn binding(&mut self) -> ParseResult<Binding> {
 		let name = self.consume(Identifier)?;
-		let type_ = self.match_token(Colon)
-			.then(|| self.type_expr())
-			.transpose()?;
+		let type_: Option<TypeExpr> = self.type_optional(Colon)?;
 
 		Ok(Binding { name, type_ })
 	}
@@ -483,7 +548,7 @@ impl Parser {
 			else if self.match_token(Dot) {
 				let name = self.consume_with(
 					Identifier, 
-					"expected a field name after '.'"
+					"expected a field name"
 				)?;
 				expr = Field { name, object: Box::from(expr) };
 			}
@@ -514,7 +579,7 @@ impl Parser {
 			}
 		}
 
-		self.consume_with(RightParen, "close the argument list with ')'")?;
+		self.consume(RightParen)?;
 		Ok(Call { callee: Box::from(callee), args })
 	}
 
@@ -527,7 +592,7 @@ impl Parser {
 				self.advance();
 				let predicate = Box::from(self.expression()?);
 
-				self.consume_with(LeftBrace, "add '{' after the condition")?;
+				self.consume(LeftBrace)?;
 				let then_expr = Box::from(self.expression()?);
 				self.consume(RightBrace)?;
 
@@ -537,7 +602,7 @@ impl Parser {
 					});
 				}
 
-				self.consume_with(LeftBrace, "add '{' after the else keyword")?;
+				self.consume(LeftBrace)?;
 				let else_expr = Box::from(self.expression()?);
 				self.consume(RightBrace)?;
 
@@ -568,7 +633,7 @@ impl Parser {
 					}
 				}
 
-				self.consume_with(RightBrace, "add a closing '}' to end the table")?;
+				self.consume(RightBrace)?;
 				result = Table { fields, multiline }
 			},
 
@@ -596,6 +661,46 @@ impl Parser {
 		}
 
 		Ok(result)
+	}
+
+	fn function_body(&mut self, returns: bool) -> ParseResult<Vec<Statement>> {
+		let parse = if returns {
+			Self::tail_or_declaration
+		}
+		else {
+			Self::declaration
+		};
+		self.statements(parse)
+	}
+
+	fn param(&mut self) -> ParseResult<Binding> {
+		let name = self.consume_with(Identifier, "write a parameter name")?;
+		self.consume_with(Colon, "function parameters need a type")?;
+
+		let type_ = Some(self.type_expr()?);
+		Ok(Binding { name, type_ })
+	}
+
+	fn decorator(&mut self) -> ParseResult<Decorator> {
+		let name = self.advance();
+		let mut args = vec![];
+
+		if self.peek().line == name.line && self.match_token(LeftParen) {
+			while self.peek().token_type != RightParen && !self.is_at_end() {
+				let key = self.consume(Identifier)?;
+
+				self.consume(Colon)?;
+				args.push((key, self.expression()?));
+
+				if !self.match_token(Comma) {
+					break;
+				}
+			}
+
+			self.consume(RightParen)?;
+		}
+
+		Ok(Decorator { name, args })
 	}
 
 	fn table_field(&mut self) -> ParseResult<TableField> {
@@ -629,14 +734,14 @@ impl Parser {
 			self.advance();
 
 			let key_expr = self.expression()?;
-			self.consume_with(RightBracket, "close the computed key with ']'")?;
+			self.consume(RightBracket)?;
 			
 			if self.peek().token_type == Equal {
 				return Err(ParseError::TableFieldEquals {
 					span: self.peek().span()
 				});
 			}
-			self.consume_with(Colon, "a computed key needs ': value'")?;
+			self.consume(Colon)?;
 
 			return Ok(TableField {
 				key: TableKey::Computed(key_expr),
@@ -703,7 +808,8 @@ impl Parser {
 
 			LeftBracket => {
 				let inner = self.type_expr()?;
-				self.consume_with(RightBracket, "close the array type with ']'")?;
+				self.consume(RightBracket)?;
+
 				Ok(TypeExpr::Array(Box::from(inner)))
 			},
 
@@ -731,24 +837,20 @@ impl Parser {
 	}
 
 	fn type_list(&mut self, close: TokenType) -> ParseResult<Vec<TypeExpr>> {
-		let mut types = vec![];
-
-		while self.peek().token_type != close {
-			let item = if close == Pipe {
-				self.type_postfix()?
-			}
-			else {
-				self.type_expr()?
-			};
-
-			types.push(item);
-			if !self.match_token(Comma) {
-				break;
-			}
+		let item = if close == Pipe {
+			Self::type_postfix
 		}
+		else {
+			Self::type_expr
+		};
+		self.comma_list(close, item)
+	}
 
-		self.consume_with(close, "close the type list")?;
-		Ok(types)
+	fn type_optional(&mut self, start: TokenType) -> ParseResult<Option<TypeExpr>> {
+		if !self.match_token(start) {
+			return Ok(None);
+		}
+		Ok(Some(self.type_expr()?))
 	}
 
 	fn table_type(&mut self) -> ParseResult<TypeExpr> {
@@ -756,7 +858,7 @@ impl Parser {
 
 		while self.peek().token_type != RightBrace && !self.is_at_end() {
 			let name = self.consume_with(Identifier, "write a field name")?;
-			self.consume_with(Colon, "add ':' after the field name")?;
+			self.consume(Colon)?;
 			
 			fields.push((name, self.type_expr()?));
 			if !self.match_token(Comma) {
@@ -764,12 +866,12 @@ impl Parser {
 			}
 		}
 
-		self.consume_with(RightBrace, "close the table type")?;
+		self.consume(RightBrace)?;
 		Ok(TypeExpr::Table(fields))
 	}
 
 	fn function_type(&mut self, params: Vec<TypeExpr>) -> ParseResult<TypeExpr> {
-		self.consume_with(Arrow, "add arrow and a return type")?;
+		self.consume(Arrow)?;
 		let ret = self.type_expr()?;
 
 		Ok(TypeExpr::Function {
@@ -778,13 +880,37 @@ impl Parser {
 		})
 	}
 
+	fn comma_list<T>(
+		&mut self,
+		close: TokenType,
+		item: fn(&mut Self) -> ParseResult<T>,
+
+	) -> ParseResult<Vec<T>> {
+		let mut items = vec![];
+
+		while self.peek().token_type != close && !self.is_at_end() {
+			items.push(item(self)?);
+
+			if !self.match_token(Comma) {
+				break;
+			}
+		}
+
+		self.consume(close)?;
+		Ok(items)
+	}
+
 	fn expect_for_var(&mut self) -> ParseResult<Token> {
 		if self.is_at_end() || self.peek().token_type == In {
 			return Err(ParseError::ForMissingVars {
 				span: self.peek().span()
 			});
 		}
-		self.consume_with(Identifier, "for loop variables must be identifiers")
+
+		self.consume_with(
+			Identifier, 
+			"for loop variables must be identifiers"
+		)
 	}
 
 	fn check_for_header(
@@ -792,7 +918,7 @@ impl Parser {
 		ident: &[Token], 
 		iter: &Expr,
 		step: Option<&Expr>,
-		step_span: miette::SourceSpan
+		step_span: miette::SourceSpan,
 
 	) -> ParseResult<()> {
 		if !iter.is_range() {
@@ -848,6 +974,7 @@ impl Parser {
 				RightBrace if depth == 0 => return,
 
 				Let | Const | If | While | Loop | For |
+				Fn | Decorator | Pub | Async |
 				Return | Continue | Break if depth == 0 => return,
 
 				_ => ()
@@ -878,18 +1005,11 @@ impl Parser {
 	}
 
 	fn match_token(&mut self, token_type: TokenType) -> bool {
-		if self.is_at_end() {
-			false
-		} 
-		else {
-			if self.peek().token_type == token_type {
-				self.advance();
-				true
-			} 
-			else {
-				false
-			}
+		let matched = self.peek().token_type == token_type;
+		if matched {
+			self.advance();
 		}
+		matched
 	}
 
 	fn match_tokens(&mut self, types: &[TokenType]) -> bool {
@@ -943,14 +1063,29 @@ mod tests {
 	}
 
 	fn init_of(src: &str) -> Expr {
-		match parse_str(src).expect("parse failed").remove(0) {
+		match parse_str(src)
+			.expect("parse failed")
+			.remove(0)
+		{
 			Statement::Variable { init: Some(expr), .. } => expr,
 			other => panic!("expected a let with a value, got {other:?}"),
 		}
 	}
 
+	fn function_body(src: &str) -> Vec<Statement> {
+		match parse_str(src)
+			.expect("parse failed")
+			.remove(0)
+		{
+			Statement::Function { body, .. } => body,
+			other => panic!("expected a function, got {other:?}"),
+		}
+	}
+
 	fn error_count(src: &str) -> usize {
-		parse_str(src).err().map_or(0, |e| e.errors.len())
+		parse_str(src)
+			.err()
+			.map_or(0, |e| e.errors.len())
 	}
 
 	#[test]
@@ -1282,5 +1417,47 @@ mod tests {
 			Statement::Return(values)
 			if values.len() == 2
 		));
+	}
+
+	#[test]
+	fn function_tail_expression_returned() {
+		let body = function_body("fn test(a: num) -> num { a }");
+		assert!(matches!(&body[..], [Statement::Return(v)] if v.len() == 1));
+	}
+
+	#[test]
+	fn function_tail_if_expression() {
+		let src = "fn test(a: num) -> num { if a > 0 { a } else { 0 } }";
+		let body = function_body(src);
+
+		assert!(matches!(&body[..], [Statement::Return(_)]));
+	}
+
+	#[test]
+	fn function_with_decorator_ok() {
+		let src = "@decorator(test_field: 20)\n\
+			pub async fn update(dt: num) { move(dt) }";
+
+		let Statement::Function {
+			is_public,
+			is_async,
+			decorators,
+			..
+		} = parse_str(src)
+			.expect("parse failed")
+			.remove(0)
+		else {
+			panic!("expected a function");
+		};
+
+		assert!(is_public && is_async);
+		assert_eq!(decorators.len(), 1);
+		assert_eq!(decorators[0].args.len(), 1);
+	}
+
+	#[test]
+	#[should_panic]
+	fn param_without_type_panics() {
+		parse_str("fn test(a) {}").unwrap();
 	}
 }

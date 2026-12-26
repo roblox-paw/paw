@@ -1,0 +1,9 @@
+# --- Test
+fn add(a: num, b: num) -> num {
+    a + b
+}
+
+# --- Expected
+local function add(a: number, b: number): number
+    return a + b
+end

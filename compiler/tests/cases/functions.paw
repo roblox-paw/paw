@@ -1,0 +1,24 @@
+# --- Test
+fn add(a: num, b: num) -> num { return a + b }
+fn divide(a: num, b: num) -> (num, str?)
+{
+    if b == 0 do return 0, "division by zero"
+    return a / b, nil
+}
+pub fn log(msg: str) {
+    print(msg)
+}
+
+# --- Expected
+local function add(a: number, b: number): number
+    return a + b
+end
+local function divide(a: number, b: number): (number, string?)
+    if b == 0 then
+        return 0, "division by zero"
+    end
+    return a / b, nil
+end
+export function log(msg: string)
+    print(msg)
+end
